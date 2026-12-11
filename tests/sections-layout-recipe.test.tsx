@@ -162,6 +162,16 @@ describe("sections-layout recipe reference layout", () => {
     expect(panel("bravo").hidden).toBe(true);
   });
 
+  it("keeps saved panels pending while the host first passes only a starter widget", async () => {
+    stubDb(JSON.stringify(["bravo"]));
+    const view = render(<Layout widgets={[{ id: "starter", title: "STARTER" }]} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+
+    view.rerender(<Layout widgets={widgets} renderWidget={renderWidget} />);
+
+    expect(panel("bravo").hidden).toBe(false);
+  });
+
   it("clears a tile's summary when the widget publishes null", () => {
     stubDb();
     render(<Layout widgets={widgets} renderWidget={renderWidget} />);

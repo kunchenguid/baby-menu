@@ -123,23 +123,24 @@ export default function Layout({ widgets, renderWidget }: BabyMenuLayoutProps) {
   const touched = useRef(false);
   const ids = widgets.map((w) =&gt; w.id);
   const idsKey = ids.join("\n");
-  const idsRef = useRef(ids);
-  idsRef.current = ids;
+  const seen = useRef(new Set&lt;string&gt;());
 
   useEffect(() =&gt; {
     let live = true;
     void loadOpen().then((saved) =&gt; {
       // A click made before the saved value arrived wins over it.
-      if (live &amp;&amp; !touched.current) setOpen(saved.filter((id) =&gt; idsRef.current.includes(id)));
+      // Saved ids stay pending until their widgets arrive: the host may first pass only a starter widget.
+      if (live &amp;&amp; !touched.current) setOpen(saved);
     });
     return () =&gt; {
       live = false;
     };
   }, []);
 
-  // A widget that disappears drops out of the open set, so it starts closed if it returns.
+  // A widget that was present and then disappears drops out of the open set, so it starts closed if it returns.
   useEffect(() =&gt; {
-    setOpen((now) =&gt; now.filter((id) =&gt; idsRef.current.includes(id)));
+    for (const id of ids) seen.current.add(id);
+    setOpen((now) =&gt; now.filter((id) =&gt; !seen.current.has(id) || ids.includes(id)));
   }, [idsKey]);
 
   const toggle = (id: string) =&gt; {
@@ -190,7 +191,7 @@ export function publishSummary(id: string, summary: Summary | null): void {
         <h2>Error Handling</h2>
         <ul>
           <li>If the saved open set cannot be read or parsed, start with every panel closed and keep the layout working.</li>
-          <li>A saved id with no matching widget is ignored and dropped from the open set while the widget is absent; a widget that is added or returns later starts closed.</li>
+          <li>A saved id with no matching widget yet stays pending until that widget arrives, because the host may first pass only a starter widget. A widget that was present and then disappears is dropped from the open set, so it starts closed if it returns.</li>
           <li>If <code>layout.tsx</code> fails to compile, the host falls back to the built-in column and logs a warning. Fix the layout; do not work around the fallback.</li>
           <li>If a widget fails, its own panel shows its own failure state. The tile may show an explicit unavailable summary but must never hide the failure.</li>
         </ul>
