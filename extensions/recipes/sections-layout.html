@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en" data-theme="wireframe">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sections Layout Recipe</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+  <body class="bg-base-200 text-base-content">
+    <main class="mx-auto max-w-4xl space-y-5 p-6 text-base leading-7 sm:p-10 [&_code]:text-sm [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:mb-1 [&_li]:leading-7 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-6 [&_p]:mb-2 [&_p]:leading-7 [&_pre]:my-3 [&_pre_code]:text-sm [&_section]:space-y-3 [&_table]:text-sm [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6">
+      <h1 class="text-3xl font-bold tracking-tight">Sections Layout Recipe</h1>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Capability</h2>
+        <p>Replace the stacked column with a root <code>layout.tsx</code> that shows each active widget as a frosted tile on top and opens its panel below the tiles on demand.</p>
+        <p>Only apply this recipe when the user asks for tiles, sections, or a collapsed popover. A fresh install keeps the built-in column.</p>
+        <p>This recipe is self-contained and requires no external implementation guide. It changes only <code>layout.tsx</code> and, optionally, one small <code>summary.ts</code> per widget.</p>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Expected Behavior</h2>
+        <ul>
+          <li>Each active widget is a translucent tile in a grid across the top, showing its <code>title</code> and an optional one-line summary with a status dot.</li>
+          <li>Pressing a tile opens or closes that widget's panel below the tiles. Several panels can be open at once, in tile order.</li>
+          <li>The open set is restored the next time the popover is shown.</li>
+          <li>Tiles are real buttons: <code>aria-expanded</code>, <code>aria-controls</code>, Enter and Space toggle, a visible focus ring, and the transition is removed under <code>prefers-reduced-motion</code>.</li>
+          <li>A closed panel stays mounted and is hidden with the <code>hidden</code> attribute. Never unmount it: the host ties each widget's view refresh and React state to its mount, so unmounting stops its readings.</li>
+          <li>The frosted look is a translucent white fill, a hairline border, <code>backdrop-blur</code>, no shadow and no gradient. The blur is visible only when the popover window itself is translucent; otherwise the panels read as a light tint on the stage.</li>
+        </ul>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Recommended Data Source Order</h2>
+        <table class="table table-zebra">
+          <thead>
+            <tr><th>Priority</th><th>Source</th><th>Contract</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td><code>widgets</code> and <code>renderWidget(id)</code> props</td><td>Ids, titles, and the refresh-wired render of each widget. Never import widget files into the layout.</td></tr>
+            <tr><td>2</td><td>Latest summary per widget id, if the widget publishes one</td><td>A tile with no summary shows only its title. Never invent a summary.</td></tr>
+            <tr><td>3</td><td>Saved open set in <code>window.babyMenu.db</code></td><td>Ids that no longer exist are ignored. A missing or unreadable value means all panels closed.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Implementation Contract</h2>
+        <p>Layout props come from <code>BabyMenuLayoutProps</code> in <code>@babymenu/contracts</code>. Import only <code>react</code>, <code>@babymenu/ui</code>, and type-only <code>@babymenu/contracts</code>.</p>
+        <p>The layout is renderer-only and has no privileged work. The open set is small non-secret UI state, so the layout reads and writes it directly through <code>window.babyMenu.db</code> (<code>exec</code>, <code>get</code>, <code>run</code>); no server action, background task, or new IPC is needed.</p>
+        <p>Summaries are optional. A widget and the layout compile as separate bundles, so a widget imports no layout code and the two meet through the page: the widget calls <code>publishSummary(id, summary)</code> from its own <code>summary.ts</code>, which stores the latest value per id on <code>globalThis.__babyMenuSummaries</code> and dispatches a <code>baby-menu-summary</code> window event; the layout re-reads on that event. A layout mounted after the widget still finds the stored value.</p>
+        <p>Summary shape: <code>{ text: string; tone: "live" | "warn" | "danger" | "muted" }</code>. Build <code>text</code> only from data the widget already shows. When the widget has no real data or is unavailable, publish an explicit unavailable text, never a placeholder.</p>
+        <p>Do not edit <code>src/</code> or add preload methods. Widget summaries are the widget's own files under <code>&lt;extension-id&gt;/</code>.</p>
+        <pre class="overflow-x-auto rounded-box bg-base-200 p-4"><code>// layout.tsx (reference; adapt the look, keep the contract)
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { BabyMenuLayoutProps } from "@babymenu/contracts";
+import { StatusDot } from "@babymenu/ui";
+
+type Summary = { text: string; tone: "live" | "warn" | "danger" | "muted" };
+type SummaryHost = typeof globalThis &amp; { __babyMenuSummaries?: Record&lt;string, Summary&gt; };
+
+function useSummary(id: string): Summary | undefined {
+  return useSyncExternalStore(
+    (notify) =&gt; {
+      window.addEventListener("baby-menu-summary", notify);
+      return () =&gt; window.removeEventListener("baby-menu-summary", notify);
+    },
+    () =&gt; (globalThis as SummaryHost).__babyMenuSummaries?.[id],
+  );
+}
+
+const TABLE = "baby_menu_layout";
+const KEY = "open_sections";
+
+async function loadOpen(): Promise&lt;string[]&gt; {
+  const db = window.babyMenu?.db;
+  if (!db) return [];
+  await db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+  const row = await db.get&lt;{ value: string }&gt;(`SELECT value FROM ${TABLE} WHERE key = ?`, [KEY]);
+  try {
+    const parsed: unknown = row ? JSON.parse(row.value) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string =&gt; typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOpen(open: string[]): void {
+  void window.babyMenu?.db.run(
+    `INSERT INTO ${TABLE} (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [KEY, JSON.stringify(open)],
+  );
+}
+
+// Translucent white over whatever is behind, hairline edge, no shadow, no gradient.
+const GLASS = "border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.05)] backdrop-blur-xl";
+const TILE_ON = "border border-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.13)] backdrop-blur-xl";
+const TEXT = { live: "text-signal-live", warn: "text-signal-warn", danger: "text-signal-danger", muted: "text-ink-soft" } as const;
+
+function Tile({ id, title, isOpen, onToggle }: { id: string; title: string; isOpen: boolean; onToggle: () =&gt; void }) {
+  const s = useSummary(id);
+  return (
+    &lt;button
+      type="button"
+      id={`tile-${id}`}
+      aria-expanded={isOpen}
+      aria-controls={`panel-${id}`}
+      onClick={onToggle}
+      className={`flex min-h-[84px] flex-col items-start justify-between gap-2 rounded-lg p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.7)] motion-safe:transition-colors ${isOpen ? TILE_ON : `${GLASS} hover:bg-[rgba(255,255,255,0.09)]`}`}
+    &gt;
+      &lt;span className="flex w-full items-center justify-between gap-1.5 text-xxs uppercase tracking-caps text-ink-label"&gt;
+        &lt;span className="truncate"&gt;{title}&lt;/span&gt;
+        {s ? &lt;StatusDot tone={s.tone} /&gt; : null}
+      &lt;/span&gt;
+      {s ? &lt;span className={`line-clamp-2 text-sm ${TEXT[s.tone]}`}&gt;{s.text}&lt;/span&gt; : null}
+    &lt;/button&gt;
+  );
+}
+
+export default function Layout({ widgets, renderWidget }: BabyMenuLayoutProps) {
+  const [open, setOpen] = useState&lt;string[]&gt;([]);
+  const touched = useRef(false);
+  const ids = widgets.map((w) =&gt; w.id);
+  const idsKey = ids.join("\n");
+  const seen = useRef(new Set&lt;string&gt;());
+
+  useEffect(() =&gt; {
+    let live = true;
+    void loadOpen().then((saved) =&gt; {
+      // A click made before the saved value arrived wins over it.
+      // Saved ids stay pending until their widgets arrive: the host may first pass only a starter widget.
+      if (live &amp;&amp; !touched.current) setOpen(saved);
+    });
+    return () =&gt; {
+      live = false;
+    };
+  }, []);
+
+  // A widget that was present and then disappears drops out of the open set, so it starts closed if it returns.
+  useEffect(() =&gt; {
+    for (const id of ids) seen.current.add(id);
+    setOpen((now) =&gt; now.filter((id) =&gt; !seen.current.has(id) || ids.includes(id)));
+  }, [idsKey]);
+
+  const toggle = (id: string) =&gt; {
+    touched.current = true;
+    const next = open.includes(id) ? open.filter((x) =&gt; x !== id) : [...open, id];
+    setOpen(next);
+    saveOpen(next);
+  };
+
+  return (
+    &lt;div className="flex w-[504px] flex-col gap-3 p-3"&gt;
+      &lt;div className="grid grid-cols-3 gap-2"&gt;
+        {widgets.map((w) =&gt; (
+          &lt;Tile key={w.id} id={w.id} title={w.title} isOpen={open.includes(w.id)} onToggle={() =&gt; toggle(w.id)} /&gt;
+        ))}
+      &lt;/div&gt;
+      {widgets.map((w) =&gt; (
+        &lt;section
+          key={w.id}
+          id={`panel-${w.id}`}
+          role="region"
+          aria-labelledby={`tile-${w.id}`}
+          hidden={!open.includes(w.id)}
+          className={`rounded-lg p-3 ${GLASS}`}
+        &gt;
+          {renderWidget(w.id)}
+        &lt;/section&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+        <pre class="overflow-x-auto rounded-box bg-base-200 p-4"><code>// &lt;extension-id&gt;/summary.ts (optional, one per widget)
+export type Summary = { text: string; tone: "live" | "warn" | "danger" | "muted" };
+
+// Pass null to clear the tile's summary.
+export function publishSummary(id: string, summary: Summary | null): void {
+  const g = globalThis as typeof globalThis &amp; { __babyMenuSummaries?: Record&lt;string, Summary&gt; };
+  const all = (g.__babyMenuSummaries ??= {});
+  if (summary) all[id] = summary;
+  else delete all[id];
+  window.dispatchEvent(new Event("baby-menu-summary"));
+}</code></pre>
+        <p>Call <code>publishSummary</code> from the widget's data store whenever its displayed data changes, with the same widget <code>id</code> the descriptor in <code>widget.tsx</code> declares. Call <code>publishSummary(id, null)</code> when the widget has nothing to summarise or stops publishing. The values live on <code>globalThis</code>, which survives a layout reload, so when removing summary support from a widget, make its last act a <code>publishSummary(id, null)</code> call or reload the app, otherwise the old text stays on the tile.</p>
+        <p>Keep the layout file free of hardcoded widget ids and provider names so it works for any set of widgets. The 504 px width fits three tiles; the host measures the rendered layout and resizes the popover to its width and height.</p>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Error Handling</h2>
+        <ul>
+          <li>If the saved open set cannot be read or parsed, start with every panel closed and keep the layout working.</li>
+          <li>A saved id with no matching widget yet stays pending until that widget arrives, because the host may first pass only a starter widget. A widget that was present and then disappears is dropped from the open set, so it starts closed if it returns.</li>
+          <li>If <code>layout.tsx</code> fails to compile, the host falls back to the built-in column and logs a warning. Fix the layout; do not work around the fallback.</li>
+          <li>If a widget fails, its own panel shows its own failure state. The tile may show an explicit unavailable summary but must never hide the failure.</li>
+        </ul>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Security Constraints</h2>
+        <ul>
+          <li>No credential, token, file, shell, or network access in the layout. It reads and writes only its own key in <code>window.babyMenu.db</code>.</li>
+          <li>Do not store secrets in the open set or in summaries, and never put raw provider payloads in a summary string.</li>
+          <li>Do not add per-layout IPC channels or preload methods.</li>
+        </ul>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Interactive Demo</h2>
+        <p>A static preview of the behavior with daisyUI only: the first two tiles are open, the third is closed.</p>
+        <div class="rounded-box bg-neutral p-4 text-neutral-content">
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="btn h-auto min-h-20 flex-col items-start rounded-lg border-white/40 bg-white/15 p-3 text-left font-normal text-neutral-content" aria-expanded="true"><span class="text-xs uppercase tracking-widest">Device load</span><span class="text-sm">swap 4.2 GB</span></button>
+            <button type="button" class="btn h-auto min-h-20 flex-col items-start rounded-lg border-white/40 bg-white/15 p-3 text-left font-normal text-neutral-content" aria-expanded="true"><span class="text-xs uppercase tracking-widest">Notes</span><span class="text-sm">3 open</span></button>
+            <button type="button" class="btn h-auto min-h-20 flex-col items-start rounded-lg border-white/15 bg-white/5 p-3 text-left font-normal text-neutral-content" aria-expanded="false"><span class="text-xs uppercase tracking-widest">Quota</span><span class="text-sm">week 61%</span></button>
+          </div>
+          <div class="mt-3 rounded-lg border border-white/15 bg-white/5 p-3 text-sm">Device load panel (open)</div>
+          <div class="mt-2 rounded-lg border border-white/15 bg-white/5 p-3 text-sm">Notes panel (open)</div>
+        </div>
+      </section>
+
+      <section class="card border border-base-300 bg-base-100 p-6 shadow-sm">
+        <h2>Acceptance Criteria</h2>
+        <ol>
+          <li>With the layout in place and every widget active, the popover shows one tile per widget and no panel until a tile is pressed.</li>
+          <li>Pressing a tile opens its panel; pressing it again closes it; several panels stay open together.</li>
+          <li>After closing and reopening the popover, and after an app restart, the same panels are open.</li>
+          <li>Tab moves between tiles; Enter and Space toggle the focused tile; with Reduce Motion on, the tile transition is zero.</li>
+          <li>A hidden panel's widget keeps refreshing: reopen it and its data is current without a reload.</li>
+          <li>A tile shows a summary only for widgets that published one, and the text matches what the widget's own panel shows.</li>
+          <li>Verify in the running popover, not only by reading the code: open it, press each tile, restart, and read the saved <code>open_sections</code> value back.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>
