@@ -132,14 +132,19 @@ describe("sections-layout recipe reference layout", () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     db.get = (async (...args: Parameters<typeof realGet>) => {
+      const snapshot = await realGet(...args);
       await gate;
-      return realGet(...args);
+      return snapshot;
     }) as typeof realGet;
     render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await act(async () => undefined);
 
     fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
     fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
-    await act(async () => release());
+    await act(async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 0));
+    });
 
     expect(panel("alpha").hidden).toBe(true);
     expect(panel("bravo").hidden).toBe(true);
