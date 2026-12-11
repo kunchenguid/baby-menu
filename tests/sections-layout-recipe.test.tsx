@@ -25,7 +25,7 @@ function codeBlock(html: string, startsWith: string): string {
 
 let scratch = "";
 let Layout: BabyMenuLayout;
-let publishSummary: (id: string, summary: { text: string; tone: "live" | "warn" | "danger" | "muted" }) => void;
+let publishSummary: (id: string, summary: null | { text: string; tone: "live" | "warn" | "danger" | "muted" }) => void;
 
 beforeAll(async () => {
   const html = await readFile(recipePath, "utf8");
@@ -123,6 +123,47 @@ describe("sections-layout recipe reference layout", () => {
     await act(async () => undefined);
 
     expect(panel("alpha").hidden).toBe(true);
+  });
+
+  it("keeps a click made before the saved value arrives", async () => {
+    const rows = stubDb(JSON.stringify(["alpha"]));
+    const db = window.babyMenu!.db;
+    const realGet = db.get;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    db.get = (async (...args: Parameters<typeof realGet>) => {
+      await gate;
+      return realGet(...args);
+    }) as typeof realGet;
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
+    fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
+    await act(async () => release());
+
+    expect(panel("alpha").hidden).toBe(true);
+    expect(panel("bravo").hidden).toBe(true);
+    expect(rows.get("open_sections")).toBe("[]");
+  });
+
+  it("starts a widget closed when it returns after being removed", async () => {
+    stubDb(JSON.stringify(["bravo"]));
+    const view = render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await waitFor(() => expect(panel("bravo").hidden).toBe(false));
+
+    view.rerender(<Layout widgets={[widgets[0], widgets[2]]} renderWidget={renderWidget} />);
+    view.rerender(<Layout widgets={widgets} renderWidget={renderWidget} />);
+
+    expect(panel("bravo").hidden).toBe(true);
+  });
+
+  it("clears a tile's summary when the widget publishes null", () => {
+    stubDb();
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    act(() => publishSummary("alpha", { text: "swap 4.2 GB", tone: "danger" }));
+    act(() => publishSummary("alpha", null));
+
+    expect(screen.getByRole("button", { name: /ALPHA/ }).textContent).toBe("ALPHA");
   });
 
   it("shows a published summary on its tile and nothing for a widget that published none", async () => {

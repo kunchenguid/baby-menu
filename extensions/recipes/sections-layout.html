@@ -53,7 +53,7 @@
         <p>Summary shape: <code>{ text: string; tone: "live" | "warn" | "danger" | "muted" }</code>. Build <code>text</code> only from data the widget already shows. When the widget has no real data or is unavailable, publish an explicit unavailable text, never a placeholder.</p>
         <p>Do not edit <code>src/</code> or add preload methods. Widget summaries are the widget's own files under <code>&lt;extension-id&gt;/</code>.</p>
         <pre class="overflow-x-auto rounded-box bg-base-200 p-4"><code>// layout.tsx (reference; adapt the look, keep the contract)
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { BabyMenuLayoutProps } from "@babymenu/contracts";
 import { StatusDot } from "@babymenu/ui";
 
@@ -120,18 +120,30 @@ function Tile({ id, title, isOpen, onToggle }: { id: string; title: string; isOp
 
 export default function Layout({ widgets, renderWidget }: BabyMenuLayoutProps) {
   const [open, setOpen] = useState&lt;string[]&gt;([]);
+  const touched = useRef(false);
+  const ids = widgets.map((w) =&gt; w.id);
+  const idsKey = ids.join("\n");
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
 
   useEffect(() =&gt; {
     let live = true;
     void loadOpen().then((saved) =&gt; {
-      if (live) setOpen((now) =&gt; (now.length ? now : saved));
+      // A click made before the saved value arrived wins over it.
+      if (live &amp;&amp; !touched.current) setOpen(saved.filter((id) =&gt; idsRef.current.includes(id)));
     });
     return () =&gt; {
       live = false;
     };
   }, []);
 
+  // A widget that disappears drops out of the open set, so it starts closed if it returns.
+  useEffect(() =&gt; {
+    setOpen((now) =&gt; now.filter((id) =&gt; idsRef.current.includes(id)));
+  }, [idsKey]);
+
   const toggle = (id: string) =&gt; {
+    touched.current = true;
     const next = open.includes(id) ? open.filter((x) =&gt; x !== id) : [...open, id];
     setOpen(next);
     saveOpen(next);
@@ -162,12 +174,15 @@ export default function Layout({ widgets, renderWidget }: BabyMenuLayoutProps) {
         <pre class="overflow-x-auto rounded-box bg-base-200 p-4"><code>// &lt;extension-id&gt;/summary.ts (optional, one per widget)
 export type Summary = { text: string; tone: "live" | "warn" | "danger" | "muted" };
 
-export function publishSummary(id: string, summary: Summary): void {
+// Pass null to clear the tile's summary.
+export function publishSummary(id: string, summary: Summary | null): void {
   const g = globalThis as typeof globalThis &amp; { __babyMenuSummaries?: Record&lt;string, Summary&gt; };
-  (g.__babyMenuSummaries ??= {})[id] = summary;
+  const all = (g.__babyMenuSummaries ??= {});
+  if (summary) all[id] = summary;
+  else delete all[id];
   window.dispatchEvent(new Event("baby-menu-summary"));
 }</code></pre>
-        <p>Call <code>publishSummary</code> from the widget's data store whenever its displayed data changes, with the same widget <code>id</code> the descriptor in <code>widget.tsx</code> declares.</p>
+        <p>Call <code>publishSummary</code> from the widget's data store whenever its displayed data changes, with the same widget <code>id</code> the descriptor in <code>widget.tsx</code> declares. Call <code>publishSummary(id, null)</code> when the widget has nothing to summarise or stops publishing. The values live on <code>globalThis</code>, which survives a layout reload, so when removing summary support from a widget, make its last act a <code>publishSummary(id, null)</code> call or reload the app, otherwise the old text stays on the tile.</p>
         <p>Keep the layout file free of hardcoded widget ids and provider names so it works for any set of widgets. The 504 px width fits three tiles; the host measures the rendered layout and resizes the popover to its width and height.</p>
       </section>
 
@@ -175,7 +190,7 @@ export function publishSummary(id: string, summary: Summary): void {
         <h2>Error Handling</h2>
         <ul>
           <li>If the saved open set cannot be read or parsed, start with every panel closed and keep the layout working.</li>
-          <li>A saved id with no matching widget is ignored; a widget the user adds later starts closed.</li>
+          <li>A saved id with no matching widget is ignored and dropped from the open set while the widget is absent; a widget that is added or returns later starts closed.</li>
           <li>If <code>layout.tsx</code> fails to compile, the host falls back to the built-in column and logs a warning. Fix the layout; do not work around the fallback.</li>
           <li>If a widget fails, its own panel shows its own failure state. The tile may show an explicit unavailable summary but must never hide the failure.</li>
         </ul>
