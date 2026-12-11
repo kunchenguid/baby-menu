@@ -83,6 +83,10 @@ export type BabyMenuCustomAgentInput = {
 
 export type BabyMenuSettings = {
   openAtLogin: boolean;
+  /** The user's opt-in for a frosted-glass popover (macOS); off by default. */
+  translucentPopover?: boolean;
+  /** Present when the glass request cannot take effect, such as macOS Reduce Transparency. */
+  translucentPopoverBlockedReason?: string;
   /** Name of the active embedded agent. */
   agentName: string;
   /** Present when the current runtime state prevents switching agents. */
@@ -301,6 +305,8 @@ export type BabyMenuApi = {
   settings: {
     get: () => Promise<BabyMenuSettings>;
     setOpenAtLogin: (openAtLogin: boolean) => Promise<BabyMenuSettings>;
+    /** Turns the frosted-glass popover on or off; the host recreates the popover window. */
+    setTranslucentPopover: (translucentPopover: boolean) => Promise<BabyMenuSettings>;
     /** Switches the embedded agent; callers should confirm because this resets the current conversation. */
     setAgent: (agentName: string) => Promise<BabyMenuSettings>;
     /** Adds a custom ACP agent. Rejects with an Error(message) on invalid input. */

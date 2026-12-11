@@ -5,6 +5,8 @@ export type BabyMenuPreferences = {
   openAtLogin: boolean;
   /** Persisted embedded-agent choice; absent until the user picks one. */
   agentName?: string;
+  /** Opt-in frosted-glass popover (macOS). Stored only while on, so the default stays off. */
+  translucentPopover?: boolean;
 };
 
 type LoginItemApp = {
@@ -15,6 +17,7 @@ export type PreferencesService = {
   get: () => Promise<BabyMenuPreferences>;
   setOpenAtLogin: (openAtLogin: boolean) => Promise<BabyMenuPreferences>;
   setAgent: (agentName: string) => Promise<BabyMenuPreferences>;
+  setTranslucentPopover: (translucentPopover: boolean) => Promise<BabyMenuPreferences>;
   apply: () => Promise<BabyMenuPreferences>;
 };
 
@@ -38,6 +41,7 @@ export function createPreferencesService({
     return {
       openAtLogin: allowOpenAtLogin && preferences.openAtLogin,
       ...(agentName ? { agentName } : {}),
+      ...(preferences.translucentPopover === true ? { translucentPopover: true } : {}),
     };
   }
 
@@ -49,7 +53,11 @@ export function createPreferencesService({
   async function readPreferences(): Promise<BabyMenuPreferences> {
     try {
       const parsed = JSON.parse(await readFile(filePath, "utf8")) as Partial<BabyMenuPreferences>;
-      return normalizePreferences({ openAtLogin: parsed.openAtLogin ?? defaultOpenAtLogin, agentName: parsed.agentName });
+      return normalizePreferences({
+        openAtLogin: parsed.openAtLogin ?? defaultOpenAtLogin,
+        agentName: parsed.agentName,
+        translucentPopover: parsed.translucentPopover,
+      });
     } catch {
       return normalizePreferences({ openAtLogin: defaultOpenAtLogin });
     }
@@ -72,6 +80,10 @@ export function createPreferencesService({
     async setAgent(agentName) {
       const current = await readPreferences();
       return writePreferences(normalizePreferences({ ...current, agentName }));
+    },
+    async setTranslucentPopover(translucentPopover) {
+      const current = await readPreferences();
+      return writePreferences(normalizePreferences({ ...current, translucentPopover }));
     },
     async apply() {
       const preferences = await readPreferences();

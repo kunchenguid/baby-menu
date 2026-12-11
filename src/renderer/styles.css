@@ -527,3 +527,27 @@ button:disabled,
   cursor: not-allowed;
   opacity: 0.32;
 }
+
+/* Opt-in glass. The attribute is set only when the host created the window with
+   vibrancy, so the window's own backdrop blur shows through these tinted
+   surfaces. The bands that used the opaque stage colour go clear, otherwise they
+   would read as solid stripes across the glass. */
+html[data-translucent],
+html[data-translucent] body,
+html[data-translucent] #root {
+  background: transparent;
+}
+
+html[data-translucent] .app-shell {
+  background: color-mix(in srgb, var(--bg-stage) 58%, transparent);
+}
+
+html[data-translucent] .settings-overlay {
+  background: color-mix(in srgb, var(--bg-stage) 72%, transparent);
+}
+
+html[data-translucent] .runstrip,
+html[data-translucent] .sessionbar,
+html[data-translucent] .composer-wrap {
+  background: transparent;
+}

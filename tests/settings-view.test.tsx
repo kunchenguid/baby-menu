@@ -62,6 +62,10 @@ function installBabyMenuApi(settings?: Partial<BabyMenuSettings>): BabyMenuApi {
         };
         return current;
       }),
+      setTranslucentPopover: vi.fn(async (translucentPopover: boolean) => {
+        current = { ...current, translucentPopover };
+        return current;
+      }),
       removeAgent: vi.fn(async (name: string) => {
         current = { ...current, agents: current.agents.filter((agent) => agent.name !== name) };
         return current;
@@ -83,6 +87,44 @@ afterEach(() => {
 });
 
 describe("settings view", () => {
+  it("offers the translucent window switch off by default and reports the choice to the host", async () => {
+    const api = installBabyMenuApi();
+    render(<SettingsView sections={[]} />);
+
+    const toggle = await screen.findByRole("switch", { name: "translucent window" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.settings.setTranslucentPopover).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("tells the user why glass stays off when macOS Reduce Transparency is on", async () => {
+    installBabyMenuApi({
+      translucentPopover: true,
+      translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+    render(<SettingsView sections={[]} />);
+
+    expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+  });
+
+  it("turns the shell translucent only when the host created a glass window", async () => {
+    installBabyMenuApi({ translucentPopover: true });
+    render(<App />);
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(true));
+    cleanup();
+    document.documentElement.removeAttribute("data-translucent");
+
+    installBabyMenuApi({
+      translucentPopover: true,
+      translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+    render(<App />);
+    await waitFor(() => expect(window.babyMenu?.settings.get).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(document.documentElement.hasAttribute("data-translucent")).toBe(false);
+  });
+
   it("opens settings from the header gear, toggles open-at-login, and returns to the menu", async () => {
     const api = installBabyMenuApi();
     render(<App />);

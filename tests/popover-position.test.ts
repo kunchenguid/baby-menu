@@ -10,6 +10,7 @@ import {
   createPopoverOptions,
   createRendererReloadBudget,
   loadPopoverRenderer,
+  resolvePopoverTranslucency,
   responsivePopoverSize,
 } from "../src/main/popover";
 
@@ -141,6 +142,21 @@ describe("createPopoverOptions", () => {
     expect(createPopoverOptions("/app/preload.cjs").hiddenInMissionControl).toBe(true);
   });
 
+  it("stays opaque by default, with no transparency or vibrancy", () => {
+    const options = createPopoverOptions("/app/preload.cjs");
+
+    expect(options.transparent).toBeUndefined();
+    expect(options.vibrancy).toBeUndefined();
+  });
+
+  it("asks for an always-active popover vibrancy when translucent, because the panel never activates the app", () => {
+    expect(createPopoverOptions("/app/preload.cjs", true)).toMatchObject({
+      transparent: true,
+      vibrancy: "popover",
+      visualEffectState: "active",
+    });
+  });
+
   it("keeps the renderer isolated behind the preload bridge", () => {
     expect(createPopoverOptions("/app/preload.cjs").webPreferences).toEqual({
       preload: "/app/preload.cjs",
@@ -165,5 +181,26 @@ describe("createRendererReloadBudget", () => {
 
     now += 1;
     expect(budget.tryConsume()).toBe(true);
+  });
+});
+
+describe("resolvePopoverTranslucency", () => {
+  it("is off unless the user asked for glass", () => {
+    expect(resolvePopoverTranslucency(false, "darwin", false)).toEqual({ active: false });
+  });
+
+  it("is on for a request on macOS with Reduce Transparency off", () => {
+    expect(resolvePopoverTranslucency(true, "darwin", false)).toEqual({ active: true });
+  });
+
+  it("falls back to opaque, with a reason, under macOS Reduce Transparency", () => {
+    expect(resolvePopoverTranslucency(true, "darwin", true)).toEqual({
+      active: false,
+      blockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+  });
+
+  it("is unavailable off macOS, where vibrancy does not exist", () => {
+    expect(resolvePopoverTranslucency(true, "linux", false).active).toBe(false);
   });
 });

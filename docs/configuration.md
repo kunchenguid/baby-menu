@@ -18,7 +18,7 @@ Both run through bundled clean-room ACP adapters that drive the authenticated lo
 
 | Mechanism | Effect |
 | --- | --- |
-| Settings | Persist an agent choice across launches; add, edit, or remove custom agents. |
+| Settings | Persist an agent choice across launches; add, edit, or remove custom agents; turn on the translucent (frosted glass) popover window, off by default. |
 | `BABY_MENU_AGENT=<name>` | Override auto-detection before a preference is saved. |
 | `agents.json` | Override or append catalog entries manually. |
 

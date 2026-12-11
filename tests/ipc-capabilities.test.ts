@@ -281,6 +281,7 @@ describe("capabilities IPC", () => {
     const settings = {
       get: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
       setOpenAtLogin: vi.fn(async (openAtLogin: boolean) => ({ openAtLogin, agentName: "claude", agents: [] })),
+      setTranslucentPopover: vi.fn(async (translucentPopover: boolean) => ({ openAtLogin: false, translucentPopover, agentName: "claude", agents: [] })),
       setAgent: vi.fn(async (agentName: string) => ({ openAtLogin: false, agentName, agents: [] })),
       addAgent: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
       updateAgent: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
@@ -292,6 +293,8 @@ describe("capabilities IPC", () => {
     await expect(handlers.get("baby-menu:settings:get")?.({})).resolves.toEqual({ openAtLogin: false, agentName: "claude", agents: [] });
     await expect(handlers.get("baby-menu:settings:set-open-at-login")?.({}, true)).resolves.toEqual({ openAtLogin: true, agentName: "claude", agents: [] });
     expect(settings.setOpenAtLogin).toHaveBeenCalledWith(true);
+    await expect(handlers.get("baby-menu:settings:set-translucent-popover")?.({}, true)).resolves.toEqual({ openAtLogin: false, translucentPopover: true, agentName: "claude", agents: [] });
+    expect(settings.setTranslucentPopover).toHaveBeenCalledWith(true);
     await expect(handlers.get("baby-menu:settings:set-agent")?.({}, "codex")).resolves.toEqual({ openAtLogin: false, agentName: "codex", agents: [] });
     expect(settings.setAgent).toHaveBeenCalledWith("codex");
   });
@@ -303,6 +306,7 @@ describe("capabilities IPC", () => {
     const settings = {
       get: vi.fn(async () => result),
       setOpenAtLogin: vi.fn(async () => result),
+      setTranslucentPopover: vi.fn(async () => result),
       setAgent: vi.fn(async () => result),
       addAgent: vi.fn(async () => result),
       updateAgent: vi.fn(async () => result),

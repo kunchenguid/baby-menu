@@ -16,6 +16,7 @@ export function App() {
   const [reloadNonce, setReloadNonce] = useState(0);
   const shellRef = useRef<HTMLElement>(null);
   usePopoverContentHeight();
+  useTranslucentPopover();
   useDropHeaderAutoFocus();
 
   const settingsOpen = view === "settings";
@@ -117,6 +118,22 @@ function useDropHeaderAutoFocus() {
     drop();
     window.addEventListener("focus", drop);
     return () => window.removeEventListener("focus", drop);
+  }, []);
+}
+
+// Mirrors the window glass the host actually created, so the surfaces turn
+// translucent only when there is vibrancy behind them to blur.
+function useTranslucentPopover() {
+  useEffect(() => {
+    let cancelled = false;
+    void window.babyMenu?.settings?.get().then((settings) => {
+      if (cancelled) return;
+      const active = settings.translucentPopover && !settings.translucentPopoverBlockedReason;
+      document.documentElement.toggleAttribute("data-translucent", active);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 }
 

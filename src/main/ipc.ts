@@ -40,6 +40,7 @@ type PopoverController = {
 type SettingsController = {
   get: () => Promise<BabyMenuSettings> | BabyMenuSettings;
   setOpenAtLogin: (openAtLogin: boolean) => Promise<BabyMenuSettings> | BabyMenuSettings;
+  setTranslucentPopover: (translucentPopover: boolean) => Promise<BabyMenuSettings> | BabyMenuSettings;
   setAgent: (agentName: string) => Promise<BabyMenuSettings> | BabyMenuSettings;
   addAgent: (input: BabyMenuCustomAgentInput) => Promise<BabyMenuSettings> | BabyMenuSettings;
   updateAgent: (name: string, input: { label?: string; command: string }) => Promise<BabyMenuSettings> | BabyMenuSettings;
@@ -71,6 +72,7 @@ export function registerIpcHandlers(
   settings: SettingsController = {
     get: () => ({ openAtLogin: false, agentName: "", agents: [] }),
     setOpenAtLogin: (openAtLogin) => ({ openAtLogin, agentName: "", agents: [] }),
+    setTranslucentPopover: (translucentPopover) => ({ openAtLogin: false, translucentPopover, agentName: "", agents: [] }),
     setAgent: (agentName) => ({ openAtLogin: false, agentName, agents: [] }),
     addAgent: () => ({ openAtLogin: false, agentName: "", agents: [] }),
     updateAgent: () => ({ openAtLogin: false, agentName: "", agents: [] }),
@@ -166,6 +168,9 @@ export function registerIpcHandlers(
 
   ipcMain.handle("baby-menu:settings:set-open-at-login", async (_event, openAtLogin: boolean) => {
     return settings.setOpenAtLogin(openAtLogin);
+  });
+  ipcMain.handle("baby-menu:settings:set-translucent-popover", async (_event, translucentPopover: boolean) => {
+    return settings.setTranslucentPopover(translucentPopover === true);
   });
 
   ipcMain.handle("baby-menu:settings:set-agent", async (_event, agentName: string) => {

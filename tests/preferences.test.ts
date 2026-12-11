@@ -74,6 +74,17 @@ describe("preferences service", () => {
     await expect(readFile(join(userDataDir, "preferences.json"), "utf8")).resolves.toContain('"openAtLogin": false');
   });
 
+  it("keeps the translucent popover off until the user opts in, and stores it only while on", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    await expect(service.get()).resolves.toEqual({ openAtLogin: false });
+    await expect(service.setTranslucentPopover(true)).resolves.toEqual({ openAtLogin: false, translucentPopover: true });
+    await expect(service.get()).resolves.toEqual({ openAtLogin: false, translucentPopover: true });
+    await expect(service.setTranslucentPopover(false)).resolves.toEqual({ openAtLogin: false });
+  });
+
   it("has no agent preference until the user picks one", async () => {
     const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
     tempDirs.push(userDataDir);

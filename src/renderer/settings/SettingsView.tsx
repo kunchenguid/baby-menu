@@ -28,6 +28,8 @@ type SettingsViewProps = {
 
 export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = {}) {
   const [openAtLogin, setOpenAtLogin] = useState(false);
+  const [translucentPopover, setTranslucentPopover] = useState(false);
+  const [translucentBlockedReason, setTranslucentBlockedReason] = useState<string | undefined>();
   const [agents, setAgents] = useState<BabyMenuAgentOption[]>([]);
   const [agentName, setAgentName] = useState("");
   const [agentSwitchDisabledReason, setAgentSwitchDisabledReason] = useState<string | undefined>();
@@ -44,6 +46,8 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     void window.babyMenu?.settings?.get().then((settings) => {
       if (cancelled) return;
       setOpenAtLogin(settings.openAtLogin);
+      setTranslucentPopover(settings.translucentPopover === true);
+      setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
       setAgents(settings.agents);
       setAgentName(settings.agentName);
       setAgentSwitchDisabledReason(settings.agentSwitchDisabledReason);
@@ -57,6 +61,13 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     if (!window.babyMenu?.settings) return;
     const result = await window.babyMenu.settings.setOpenAtLogin(next);
     setOpenAtLogin(result.openAtLogin);
+  }
+
+  async function toggleTranslucent(next: boolean) {
+    if (!window.babyMenu?.settings) return;
+    const result = await window.babyMenu.settings.setTranslucentPopover(next);
+    setTranslucentPopover(result.translucentPopover === true);
+    setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
   }
 
   function applySettings(result: BabyMenuSettings) {
@@ -123,6 +134,19 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
             <span className="text-xs text-ink-soft">Automatically start baby menu along with your system</span>
           </span>
           <Switch checked={openAtLogin} onCheckedChange={(next) => void toggle(next)} aria-label="launch at system start" />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm text-ink">translucent window</span>
+            <span className="text-xs text-ink-soft">
+              {translucentBlockedReason ?? "Frosted glass behind the popover. Reopens the window when changed."}
+            </span>
+          </span>
+          <Switch
+            checked={translucentPopover}
+            onCheckedChange={(next) => void toggleTranslucent(next)}
+            aria-label="translucent window"
+          />
         </div>
       </section>
 

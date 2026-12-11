@@ -101,8 +101,37 @@ export function responsivePopoverSize(content: Size, workArea?: Rectangle): Size
 // panel from Spaces when a full-screen Space is torn down, and only a transient
 // window is put back on the active Space when it is shown again. Without that the
 // popover reports itself visible and focused while it is on no Space the user sees.
-export function createPopoverOptions(preloadPath: string): BrowserWindowConstructorOptions {
+export type PopoverTranslucency = {
+  /** The window is actually drawn as glass. */
+  active: boolean;
+  /** Why a requested glass window stays opaque; absent unless the user asked for glass. */
+  blockedReason?: string;
+};
+
+// Glass needs macOS vibrancy, and it yields to the system's Reduce Transparency
+// accessibility setting: the user's request never overrides that.
+export function resolvePopoverTranslucency(
+  requested: boolean,
+  platform: NodeJS.Platform,
+  prefersReducedTransparency: boolean,
+): PopoverTranslucency {
+  if (!requested) return { active: false };
+  if (platform !== "darwin") return { active: false, blockedReason: "Translucent window is only available on macOS." };
+  if (prefersReducedTransparency) {
+    return { active: false, blockedReason: "Reduce Transparency is on in macOS Accessibility settings." };
+  }
+  return { active: true };
+}
+
+export function createPopoverOptions(preloadPath: string, translucent = false): BrowserWindowConstructorOptions {
   return {
+    // A transparent window cannot be switched back to opaque, so the option is
+    // fixed at creation and the host recreates the window when it changes.
+    // visualEffectState "active" keeps the blur on: the panel never activates
+    // the app, and the default "followWindow" would render it flat.
+    ...(translucent
+      ? { transparent: true, backgroundColor: "#00000000", vibrancy: "popover" as const, visualEffectState: "active" as const }
+      : {}),
     width: DEFAULT_POPOVER_SIZE.width,
     height: DEFAULT_POPOVER_SIZE.height,
     type: "panel",
