@@ -4,14 +4,19 @@
   box-sizing: border-box;
 }
 
-/* Clear on purpose: on macOS the popover window is transparent so glass can be
-   switched on live, and .app-shell paints the opaque look with its rounded
-   corners. Other platforms get the same colour from the window itself. */
+/* Opaque unless glass is on: a dialog can make the window taller than
+   .app-shell, and the transparent macOS window would show the desktop there. */
 html,
 body,
 #root {
   margin: 0;
   width: 100%;
+  background: var(--bg-stage);
+}
+
+html[data-translucent],
+html[data-translucent] body,
+html[data-translucent] #root {
   background: transparent;
 }
 
