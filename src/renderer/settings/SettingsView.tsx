@@ -60,6 +60,25 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     };
   }, []);
 
+  // Reduce Transparency can change while Settings is open; the host recomputes
+  // whether glass is blocked, so ask it again to refresh the switch note and slider.
+  useEffect(() => {
+    const reduced = window.matchMedia?.("(prefers-reduced-transparency: reduce)");
+    if (!reduced?.addEventListener) return undefined;
+    let cancelled = false;
+    const refresh = () => {
+      void window.babyMenu?.settings?.get().then((settings) => {
+        if (cancelled) return;
+        setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
+      });
+    };
+    reduced.addEventListener("change", refresh);
+    return () => {
+      cancelled = true;
+      reduced.removeEventListener("change", refresh);
+    };
+  }, []);
+
   async function toggle(next: boolean) {
     if (!window.babyMenu?.settings) return;
     const result = await window.babyMenu.settings.setOpenAtLogin(next);

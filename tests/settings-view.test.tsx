@@ -122,6 +122,37 @@ describe("settings view", () => {
     expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
   });
 
+  it("refreshes the glass note and slider when Reduce Transparency changes while Settings is open", async () => {
+    let onChange: (() => void) | undefined;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      matches: false,
+      addEventListener: (_type: string, listener: () => void) => {
+        onChange = listener;
+      },
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const api = installBabyMenuApi({ translucentPopover: true });
+      render(<SettingsView sections={[]} />);
+      expect(await screen.findByRole("slider", { name: "window transparency" })).toBeTruthy();
+
+      vi.mocked(api.settings.get).mockResolvedValue({
+        openAtLogin: false,
+        translucentPopover: true,
+        translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+        agentName: "claude",
+        agents: [],
+      });
+      onChange?.();
+
+      expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+      expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   it("tells the user why glass stays off when macOS Reduce Transparency is on", async () => {
     installBabyMenuApi({
       translucentPopover: true,
