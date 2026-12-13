@@ -6,6 +6,7 @@ import {
   MIN_POPOVER_WIDTH,
   RENDERER_RELOAD_LIMIT,
   RENDERER_RELOAD_WINDOW_MS,
+  applyPopoverGlass,
   calculatePopoverBounds,
   createPopoverOptions,
   createRendererReloadBudget,
@@ -149,6 +150,10 @@ describe("createPopoverOptions", () => {
     expect(options.vibrancy).toBeUndefined();
   });
 
+  it("always creates the window with an active effect state, so glass can be switched on later without replacing it", () => {
+    expect(createPopoverOptions("/app/preload.cjs").visualEffectState).toBe("active");
+  });
+
   it("asks for an always-active popover vibrancy when translucent, because the panel never activates the app", () => {
     expect(createPopoverOptions("/app/preload.cjs", true)).toMatchObject({
       transparent: true,
@@ -202,5 +207,25 @@ describe("resolvePopoverTranslucency", () => {
 
   it("is unavailable off macOS, where vibrancy does not exist", () => {
     expect(resolvePopoverTranslucency(true, "linux", false).active).toBe(false);
+  });
+});
+
+describe("applyPopoverGlass", () => {
+  it("paints a live window as glass: clear background and popover vibrancy", () => {
+    const window = { setVibrancy: vi.fn(), setBackgroundColor: vi.fn() };
+
+    applyPopoverGlass(window, true);
+
+    expect(window.setBackgroundColor).toHaveBeenCalledWith("#00000000");
+    expect(window.setVibrancy).toHaveBeenCalledWith("popover");
+  });
+
+  it("repaints it opaque again with the stage colour and no vibrancy", () => {
+    const window = { setVibrancy: vi.fn(), setBackgroundColor: vi.fn() };
+
+    applyPopoverGlass(window, false);
+
+    expect(window.setVibrancy).toHaveBeenCalledWith(null);
+    expect(window.setBackgroundColor).toHaveBeenCalledWith("#0B0B0C");
   });
 });

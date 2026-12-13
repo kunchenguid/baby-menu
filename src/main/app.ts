@@ -11,6 +11,7 @@ import { registerIpcHandlers } from "./ipc";
 import {
   DEFAULT_POPOVER_SIZE,
   calculatePopoverBounds,
+  applyPopoverGlass,
   createPopoverOptions,
   createRendererReloadBudget,
   loadPopoverRenderer,
@@ -46,23 +47,6 @@ let activeTray: BabyMenuTray | null = null;
 let latestTrayBounds: Rectangle | null = null;
 let latestPopoverSize: Size = DEFAULT_POPOVER_SIZE;
 let translucentPopoverRequested = false;
-// Glass the popover window was created with; it cannot change on a live window.
-let popoverIsTranslucent = false;
-
-function currentTranslucency() {
-  return resolvePopoverTranslucency(translucentPopoverRequested, process.platform, nativeTheme.prefersReducedTransparency);
-}
-
-// A transparent window cannot become opaque again, so a change of the setting or
-// of Reduce Transparency replaces the popover window; one that was open reopens.
-function recreatePopoverIfTranslucencyChanged(): void {
-  if (!popoverWindow || popoverWindow.isDestroyed()) return;
-  if (currentTranslucency().active === popoverIsTranslucent) return;
-  const wasVisible = popoverWindow.isVisible();
-  popoverWindow.destroy();
-  popoverWindow = null;
-  if (wasVisible && latestTrayBounds) void togglePopover(latestTrayBounds);
-}
 
 export function getActiveBabyMenuTray(): BabyMenuTray | null {
   return activeTray;
@@ -72,12 +56,20 @@ function currentDirname(): string {
   return typeof __dirname === "string" ? __dirname : fileURLToPath(new URL(".", import.meta.url));
 }
 
+function currentTranslucency() {
+  return resolvePopoverTranslucency(translucentPopoverRequested, process.platform, nativeTheme.prefersReducedTransparency);
+}
+
+function applyPopoverTranslucency(): void {
+  if (!popoverWindow || popoverWindow.isDestroyed()) return;
+  applyPopoverGlass(popoverWindow, currentTranslucency().active);
+}
+
 async function createPopoverWindow(): Promise<BrowserWindow> {
   if (popoverWindow && !popoverWindow.isDestroyed()) return popoverWindow;
 
   const dirname = currentDirname();
-  popoverIsTranslucent = currentTranslucency().active;
-  popoverWindow = new BrowserWindow(createPopoverOptions(join(dirname, "../preload/index.cjs"), popoverIsTranslucent));
+  popoverWindow = new BrowserWindow(createPopoverOptions(join(dirname, "../preload/index.cjs"), currentTranslucency().active));
   popoverWindow.on("blur", () => {
     if (process.env.BABY_MENU_KEEP_POPOVER_OPEN === "1") return;
     popoverWindow?.hide();
@@ -209,7 +201,7 @@ export async function startBabyMenuApp(): Promise<void> {
   });
   const persistedPreferences = await preferences.apply();
   translucentPopoverRequested = persistedPreferences.translucentPopover === true;
-  nativeTheme.on("updated", recreatePopoverIfTranslucencyChanged);
+  nativeTheme.on("updated", applyPopoverTranslucency);
 
   // Built-in claude/codex agents are driven by the bundled clean-room ACP
   // adapters. Run them with the bundled Electron as Node (ELECTRON_RUN_AS_NODE)
@@ -268,8 +260,7 @@ export async function startBabyMenuApp(): Promise<void> {
     async setTranslucentPopover(translucentPopover: boolean) {
       await preferences.setTranslucentPopover(translucentPopover);
       translucentPopoverRequested = translucentPopover;
-      // Deferred so this reply reaches the renderer before its window is replaced.
-      setImmediate(recreatePopoverIfTranslucencyChanged);
+      applyPopoverTranslucency();
       return buildSettings();
     },
     async setTranslucentPopoverTransparency(percent: number) {

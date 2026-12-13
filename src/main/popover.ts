@@ -22,6 +22,9 @@ export const MIN_POPOVER_WIDTH = 320;
 
 const EDGE_PADDING = 8;
 
+// The renderer's opaque stage colour (--bg-stage).
+const OPAQUE_POPOVER_BACKGROUND = "#0B0B0C";
+
 // Automatic reloads allowed per rolling window after the popover renderer dies.
 // The cap keeps a renderer that dies on every load from spinning; past it,
 // recovery waits for the next popover open.
@@ -123,15 +126,27 @@ export function resolvePopoverTranslucency(
   return { active: true };
 }
 
+// Repaints a live popover window as glass or opaque, so changing the setting or
+// Reduce Transparency never replaces the window and loses an unsent prompt or a
+// running agent turn.
+export function applyPopoverGlass(window: Pick<BrowserWindow, "setVibrancy" | "setBackgroundColor">, active: boolean): void {
+  if (active) {
+    window.setBackgroundColor("#00000000");
+    window.setVibrancy("popover");
+  } else {
+    window.setVibrancy(null);
+    window.setBackgroundColor(OPAQUE_POPOVER_BACKGROUND);
+  }
+}
+
 export function createPopoverOptions(preloadPath: string, translucent = false): BrowserWindowConstructorOptions {
   return {
-    // A transparent window cannot be switched back to opaque, so the option is
-    // fixed at creation and the host recreates the window when it changes.
-    // visualEffectState "active" keeps the blur on: the panel never activates
-    // the app, and the default "followWindow" would render it flat.
-    ...(translucent
-      ? { transparent: true, backgroundColor: "#00000000", vibrancy: "popover" as const, visualEffectState: "active" as const }
-      : {}),
+    // visualEffectState is a creation-only option and "active" keeps the blur on:
+    // the panel never activates the app, and the default "followWindow" would
+    // render it flat. Passing it always lets applyPopoverGlass switch vibrancy on
+    // and off later without replacing the window and losing its page.
+    visualEffectState: "active",
+    ...(translucent ? { transparent: true, backgroundColor: "#00000000", vibrancy: "popover" as const } : {}),
     width: DEFAULT_POPOVER_SIZE.width,
     height: DEFAULT_POPOVER_SIZE.height,
     type: "panel",

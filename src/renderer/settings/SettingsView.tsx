@@ -16,7 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
-import { applyGlassTransparency } from "../glass";
+import { applyGlass, applyGlassTransparency } from "../glass";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -70,6 +70,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     if (!window.babyMenu?.settings) return;
     const result = await window.babyMenu.settings.setTranslucentPopover(next);
     setTranslucentPopover(result.translucentPopover === true);
+    applyGlass(result);
     setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
   }
 
@@ -148,7 +149,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
           <span className="flex flex-col gap-0.5">
             <span className="text-sm text-ink">translucent window</span>
             <span className="text-xs text-ink-soft">
-              {translucentBlockedReason ?? "Frosted glass behind the popover. Reopens the window when changed."}
+              {translucentBlockedReason ?? "Frosted glass behind the popover."}
             </span>
           </span>
           <Switch

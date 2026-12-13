@@ -132,6 +132,18 @@ describe("settings view", () => {
     expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
   });
 
+  it("repaints the open popover as soon as the switch is flipped, with no reload", async () => {
+    installBabyMenuApi();
+    document.documentElement.removeAttribute("data-translucent");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "open settings" }));
+
+    fireEvent.click(await screen.findByRole("switch", { name: "translucent window" }));
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(true));
+    fireEvent.click(screen.getByRole("switch", { name: "translucent window" }));
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(false));
+  });
+
   it("turns the shell translucent only when the host created a glass window", async () => {
     installBabyMenuApi({ translucentPopover: true });
     render(<App />);
