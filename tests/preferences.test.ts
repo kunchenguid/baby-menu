@@ -85,6 +85,16 @@ describe("preferences service", () => {
     await expect(service.setTranslucentPopover(false)).resolves.toEqual({ openAtLogin: false });
   });
 
+  it("stores the glass transparency within its 10 to 90 range", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    await expect(service.setTranslucentPopoverTransparency(45)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 45 });
+    await expect(service.setTranslucentPopoverTransparency(100)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 90 });
+    await expect(service.setTranslucentPopoverTransparency(0)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 10 });
+  });
+
   it("has no agent preference until the user picks one", async () => {
     const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
     tempDirs.push(userDataDir);

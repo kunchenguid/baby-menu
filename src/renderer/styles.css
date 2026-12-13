@@ -538,8 +538,21 @@ html[data-translucent] #root {
   background: transparent;
 }
 
+/* Cards, inputs and widgets paint with the surface tokens. Left opaque they hide
+   the glass behind solid grey blocks, so on glass they become light veils. Both
+   the host's legacy tokens and the Tailwind theme tokens widgets compile against
+   are covered. */
+html[data-translucent] {
+  --bg-surface: rgba(255, 255, 255, 0.05);
+  --bg-elevated: rgba(255, 255, 255, 0.08);
+  --bg-pressed: rgba(255, 255, 255, 0.12);
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-elevated: rgba(255, 255, 255, 0.08);
+  --color-pressed: rgba(255, 255, 255, 0.12);
+}
+
 html[data-translucent] .app-shell {
-  background: color-mix(in srgb, var(--bg-stage) 66%, transparent);
+  background: color-mix(in srgb, var(--bg-stage) var(--glass-tint, 32%), transparent);
 }
 
 /* The covered menu stays mounted (and inert) under settings so its state

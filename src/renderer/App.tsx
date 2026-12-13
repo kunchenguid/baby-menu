@@ -3,6 +3,7 @@ import { Power, RotateCw, Settings, X } from "lucide-react";
 import { Button, Tooltip } from "../ui";
 import { AgentChat } from "./agent/AgentChat";
 import { MenuSurface } from "./menu/MenuSurface";
+import { applyGlassTransparency } from "./glass";
 import { measurePopoverContentSize } from "./popover-content-height";
 import { SettingsView } from "./settings/SettingsView";
 import { UpdateIndicator } from "./UpdateIndicator";
@@ -130,6 +131,7 @@ function useTranslucentPopover() {
       if (cancelled) return;
       const active = settings.translucentPopover && !settings.translucentPopoverBlockedReason;
       document.documentElement.toggleAttribute("data-translucent", active);
+      applyGlassTransparency(settings.translucentPopoverTransparency);
     });
     return () => {
       cancelled = true;

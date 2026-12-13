@@ -21,7 +21,7 @@ import {
 import { createBackgroundTaskScheduler } from "./background-task-scheduler";
 import { createExtensionDatabase } from "./extension-database";
 import { createNotifier } from "./notifier";
-import { createPreferencesService } from "./preferences";
+import { DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY, createPreferencesService } from "./preferences";
 import { createBackgroundTaskSource, createServerActionRegistry } from "./server-action-registry";
 import { getDefaultTelemetry, initDefaultTelemetry } from "./telemetry";
 import { expandProcessPathForGuiLaunch } from "./shell-path";
@@ -251,6 +251,8 @@ export async function startBabyMenuApp(): Promise<void> {
       openAtLogin: current.openAtLogin,
       translucentPopover: current.translucentPopover === true,
       translucentPopoverBlockedReason: currentTranslucency().blockedReason,
+      translucentPopoverTransparency:
+        current.translucentPopoverTransparency ?? DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY,
       agentName: agentRuntime.currentAgent,
       agentSwitchDisabledReason: agentRuntime.agentSwitchDisabledReason,
       agents: agentCatalog.options(),
@@ -268,6 +270,10 @@ export async function startBabyMenuApp(): Promise<void> {
       translucentPopoverRequested = translucentPopover;
       // Deferred so this reply reaches the renderer before its window is replaced.
       setImmediate(recreatePopoverIfTranslucencyChanged);
+      return buildSettings();
+    },
+    async setTranslucentPopoverTransparency(percent: number) {
+      await preferences.setTranslucentPopoverTransparency(percent);
       return buildSettings();
     },
     async setAgent(agentName: string) {

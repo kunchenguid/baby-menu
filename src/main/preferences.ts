@@ -1,12 +1,18 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+export const DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY = 68;
+export const MIN_TRANSLUCENT_POPOVER_TRANSPARENCY = 10;
+export const MAX_TRANSLUCENT_POPOVER_TRANSPARENCY = 90;
+
 export type BabyMenuPreferences = {
   openAtLogin: boolean;
   /** Persisted embedded-agent choice; absent until the user picks one. */
   agentName?: string;
   /** Opt-in frosted-glass popover (macOS). Stored only while on, so the default stays off. */
   translucentPopover?: boolean;
+  /** How much of the glass window shows through, in percent; absent means the default. */
+  translucentPopoverTransparency?: number;
 };
 
 type LoginItemApp = {
@@ -18,6 +24,7 @@ export type PreferencesService = {
   setOpenAtLogin: (openAtLogin: boolean) => Promise<BabyMenuPreferences>;
   setAgent: (agentName: string) => Promise<BabyMenuPreferences>;
   setTranslucentPopover: (translucentPopover: boolean) => Promise<BabyMenuPreferences>;
+  setTranslucentPopoverTransparency: (percent: number) => Promise<BabyMenuPreferences>;
   apply: () => Promise<BabyMenuPreferences>;
 };
 
@@ -42,6 +49,17 @@ export function createPreferencesService({
       openAtLogin: allowOpenAtLogin && preferences.openAtLogin,
       ...(agentName ? { agentName } : {}),
       ...(preferences.translucentPopover === true ? { translucentPopover: true } : {}),
+      ...(typeof preferences.translucentPopoverTransparency === "number" &&
+      Number.isFinite(preferences.translucentPopoverTransparency)
+        ? {
+            translucentPopoverTransparency: Math.round(
+              Math.min(
+                MAX_TRANSLUCENT_POPOVER_TRANSPARENCY,
+                Math.max(MIN_TRANSLUCENT_POPOVER_TRANSPARENCY, preferences.translucentPopoverTransparency),
+              ),
+            ),
+          }
+        : {}),
     };
   }
 
@@ -57,6 +75,7 @@ export function createPreferencesService({
         openAtLogin: parsed.openAtLogin ?? defaultOpenAtLogin,
         agentName: parsed.agentName,
         translucentPopover: parsed.translucentPopover,
+        translucentPopoverTransparency: parsed.translucentPopoverTransparency,
       });
     } catch {
       return normalizePreferences({ openAtLogin: defaultOpenAtLogin });
@@ -84,6 +103,10 @@ export function createPreferencesService({
     async setTranslucentPopover(translucentPopover) {
       const current = await readPreferences();
       return writePreferences(normalizePreferences({ ...current, translucentPopover }));
+    },
+    async setTranslucentPopoverTransparency(percent) {
+      const current = await readPreferences();
+      return writePreferences(normalizePreferences({ ...current, translucentPopoverTransparency: percent }));
     },
     async apply() {
       const preferences = await readPreferences();

@@ -57,6 +57,9 @@ describe("preload capabilities bridge", () => {
     await api.settings.setTranslucentPopover(true);
     expect(invoke).toHaveBeenCalledWith("baby-menu:settings:set-translucent-popover", true);
 
+    await api.settings.setTranslucentPopoverTransparency(40);
+    expect(invoke).toHaveBeenCalledWith("baby-menu:settings:set-translucent-popover-transparency", 40);
+
     await api.app.quit();
     expect(invoke).toHaveBeenCalledWith("baby-menu:app:quit");
   });

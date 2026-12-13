@@ -16,6 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
+import { applyGlassTransparency } from "../glass";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -29,6 +30,7 @@ type SettingsViewProps = {
 export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = {}) {
   const [openAtLogin, setOpenAtLogin] = useState(false);
   const [translucentPopover, setTranslucentPopover] = useState(false);
+  const [transparency, setTransparency] = useState(68);
   const [translucentBlockedReason, setTranslucentBlockedReason] = useState<string | undefined>();
   const [agents, setAgents] = useState<BabyMenuAgentOption[]>([]);
   const [agentName, setAgentName] = useState("");
@@ -48,6 +50,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
       setOpenAtLogin(settings.openAtLogin);
       setTranslucentPopover(settings.translucentPopover === true);
       setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
+      if (settings.translucentPopoverTransparency !== undefined) setTransparency(settings.translucentPopoverTransparency);
       setAgents(settings.agents);
       setAgentName(settings.agentName);
       setAgentSwitchDisabledReason(settings.agentSwitchDisabledReason);
@@ -68,6 +71,12 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     const result = await window.babyMenu.settings.setTranslucentPopover(next);
     setTranslucentPopover(result.translucentPopover === true);
     setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
+  }
+
+  async function changeTransparency(next: number) {
+    setTransparency(next);
+    applyGlassTransparency(next);
+    await window.babyMenu?.settings?.setTranslucentPopoverTransparency(next);
   }
 
   function applySettings(result: BabyMenuSettings) {
@@ -148,6 +157,21 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
             aria-label="translucent window"
           />
         </div>
+        {translucentPopover && !translucentBlockedReason ? (
+          <label className="flex items-center justify-between gap-4">
+            <span className="text-xs text-ink-soft">transparency {transparency}%</span>
+            <input
+              type="range"
+              min={10}
+              max={90}
+              step={1}
+              value={transparency}
+              aria-label="window transparency"
+              className="w-40 accent-signal"
+              onChange={(event) => void changeTransparency(Number(event.target.value))}
+            />
+          </label>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-2" role="radiogroup" aria-label="agent">

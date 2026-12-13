@@ -73,6 +73,8 @@ const api: BabyMenuApi = {
     setOpenAtLogin: (openAtLogin: boolean) => ipcRenderer.invoke("baby-menu:settings:set-open-at-login", openAtLogin),
     setTranslucentPopover: (translucentPopover: boolean) =>
       ipcRenderer.invoke("baby-menu:settings:set-translucent-popover", translucentPopover),
+    setTranslucentPopoverTransparency: (percent: number) =>
+      ipcRenderer.invoke("baby-menu:settings:set-translucent-popover-transparency", percent),
     setAgent: (agentName: string) => ipcRenderer.invoke("baby-menu:settings:set-agent", agentName),
     addAgent: (input: BabyMenuCustomAgentInput) => ipcRenderer.invoke("baby-menu:settings:add-agent", input),
     updateAgent: (name: string, input: { label?: string; command: string }) =>

@@ -66,6 +66,10 @@ function installBabyMenuApi(settings?: Partial<BabyMenuSettings>): BabyMenuApi {
         current = { ...current, translucentPopover };
         return current;
       }),
+      setTranslucentPopoverTransparency: vi.fn(async (translucentPopoverTransparency: number) => {
+        current = { ...current, translucentPopoverTransparency };
+        return current;
+      }),
       removeAgent: vi.fn(async (name: string) => {
         current = { ...current, agents: current.agents.filter((agent) => agent.name !== name) };
         return current;
@@ -96,6 +100,26 @@ describe("settings view", () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(api.settings.setTranslucentPopover).toHaveBeenCalledWith(true));
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("lets the user choose how transparent the glass is, and applies it at once", async () => {
+    const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverTransparency: 68 });
+    render(<SettingsView sections={[]} />);
+
+    const slider = await screen.findByRole("slider", { name: "window transparency" });
+    expect((slider as HTMLInputElement).value).toBe("68");
+    fireEvent.change(slider, { target: { value: "40" } });
+
+    await waitFor(() => expect(api.settings.setTranslucentPopoverTransparency).toHaveBeenCalledWith(40));
+    // Tint is the opaque share: 100 minus the chosen transparency.
+    expect(document.documentElement.style.getPropertyValue("--glass-tint")).toBe("60%");
+  });
+
+  it("hides the transparency slider while glass is off", async () => {
+    installBabyMenuApi();
+    render(<SettingsView sections={[]} />);
+    await screen.findByRole("switch", { name: "translucent window" });
+    expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
   });
 
   it("tells the user why glass stays off when macOS Reduce Transparency is on", async () => {
