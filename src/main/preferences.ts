@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 export const DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY = 68;
@@ -84,32 +84,39 @@ export function createPreferencesService({
 
   async function writePreferences(preferences: BabyMenuPreferences): Promise<BabyMenuPreferences> {
     await mkdir(dirname(filePath), { recursive: true });
-    await writeFile(filePath, `${JSON.stringify(preferences, null, 2)}\n`);
+    // Rename keeps a concurrent reader from seeing a half-written file and falling back to defaults.
+    const tempPath = `${filePath}.tmp`;
+    await writeFile(tempPath, `${JSON.stringify(preferences, null, 2)}\n`);
+    await rename(tempPath, filePath);
     return preferences;
   }
 
+  // Every change is a read-modify-write of the whole file, and the transparency
+  // slider fires many in a row; running them one at a time keeps a stale read
+  // from overwriting a newer choice or another preference.
+  let queue: Promise<unknown> = Promise.resolve();
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = queue.then(task, task);
+    queue = result.catch(() => undefined);
+    return result;
+  }
+
+  function update(change: Partial<BabyMenuPreferences>): Promise<BabyMenuPreferences> {
+    return enqueue(async () => writePreferences(normalizePreferences({ ...(await readPreferences()), ...change })));
+  }
+
   return {
-    get: readPreferences,
+    get: () => enqueue(readPreferences),
     async setOpenAtLogin(openAtLogin) {
-      const current = await readPreferences();
-      const preferences = await writePreferences(normalizePreferences({ ...current, openAtLogin }));
+      const preferences = await update({ openAtLogin });
       applyLoginItemSettings(preferences);
       return preferences;
     },
-    async setAgent(agentName) {
-      const current = await readPreferences();
-      return writePreferences(normalizePreferences({ ...current, agentName }));
-    },
-    async setTranslucentPopover(translucentPopover) {
-      const current = await readPreferences();
-      return writePreferences(normalizePreferences({ ...current, translucentPopover }));
-    },
-    async setTranslucentPopoverTransparency(percent) {
-      const current = await readPreferences();
-      return writePreferences(normalizePreferences({ ...current, translucentPopoverTransparency: percent }));
-    },
+    setAgent: (agentName) => update({ agentName }),
+    setTranslucentPopover: (translucentPopover) => update({ translucentPopover }),
+    setTranslucentPopoverTransparency: (percent) => update({ translucentPopoverTransparency: percent }),
     async apply() {
-      const preferences = await readPreferences();
+      const preferences = await enqueue(readPreferences);
       applyLoginItemSettings(preferences);
       return preferences;
     },

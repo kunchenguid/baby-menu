@@ -95,6 +95,28 @@ describe("preferences service", () => {
     await expect(service.setTranslucentPopoverTransparency(0)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 10 });
   });
 
+  it("keeps the last slider value and the agent choice when saves overlap", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    // A slider drag saves on every step without waiting for the previous save.
+    await Promise.all([
+      service.setTranslucentPopover(true),
+      service.setAgent("codex"),
+      service.setTranslucentPopoverTransparency(20),
+      service.setTranslucentPopoverTransparency(30),
+      service.setTranslucentPopoverTransparency(40),
+    ]);
+
+    await expect(service.get()).resolves.toEqual({
+      openAtLogin: false,
+      agentName: "codex",
+      translucentPopover: true,
+      translucentPopoverTransparency: 40,
+    });
+  });
+
   it("has no agent preference until the user picks one", async () => {
     const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
     tempDirs.push(userDataDir);
