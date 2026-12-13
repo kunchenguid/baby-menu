@@ -539,11 +539,17 @@ html[data-translucent] #root {
 }
 
 html[data-translucent] .app-shell {
-  background: color-mix(in srgb, var(--bg-stage) 58%, transparent);
+  background: color-mix(in srgb, var(--bg-stage) 66%, transparent);
+}
+
+/* The covered menu stays mounted (and inert) under settings so its state
+   survives; on glass it must also be invisible, or it shows through the overlay. */
+html[data-translucent] .app-view[inert] {
+  visibility: hidden;
 }
 
 html[data-translucent] .settings-overlay {
-  background: color-mix(in srgb, var(--bg-stage) 72%, transparent);
+  background: transparent;
 }
 
 html[data-translucent] .runstrip,
