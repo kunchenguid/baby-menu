@@ -4,12 +4,15 @@
   box-sizing: border-box;
 }
 
+/* Clear on purpose: on macOS the popover window is transparent so glass can be
+   switched on live, and .app-shell paints the opaque look with its rounded
+   corners. Other platforms get the same colour from the window itself. */
 html,
 body,
 #root {
   margin: 0;
   width: 100%;
-  background: var(--bg-stage);
+  background: transparent;
 }
 
 body {
@@ -532,12 +535,6 @@ button:disabled,
    vibrancy, so the window's own backdrop blur shows through these tinted
    surfaces. The bands that used the opaque stage colour go clear, otherwise they
    would read as solid stripes across the glass. */
-html[data-translucent],
-html[data-translucent] body,
-html[data-translucent] #root {
-  background: transparent;
-}
-
 /* Cards, inputs and widgets paint with the surface tokens. Left opaque they hide
    the glass behind solid grey blocks, so on glass they become light veils. Both
    the host's legacy tokens and the Tailwind theme tokens widgets compile against

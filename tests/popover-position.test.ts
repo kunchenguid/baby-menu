@@ -143,23 +143,29 @@ describe("createPopoverOptions", () => {
     expect(createPopoverOptions("/app/preload.cjs").hiddenInMissionControl).toBe(true);
   });
 
-  it("stays opaque by default, with no transparency or vibrancy", () => {
-    const options = createPopoverOptions("/app/preload.cjs");
-
-    expect(options.transparent).toBeUndefined();
-    expect(options.vibrancy).toBeUndefined();
+  it("has no vibrancy by default", () => {
+    expect(createPopoverOptions("/app/preload.cjs", false, "darwin").vibrancy).toBeUndefined();
   });
 
-  it("always creates the window with an active effect state, so glass can be switched on later without replacing it", () => {
-    expect(createPopoverOptions("/app/preload.cjs").visualEffectState).toBe("active");
-  });
-
-  it("asks for an always-active popover vibrancy when translucent, because the panel never activates the app", () => {
-    expect(createPopoverOptions("/app/preload.cjs", true)).toMatchObject({
+  it("starts transparent with an active effect state on macOS, so glass can be switched on live", () => {
+    // setVibrancy alone cannot make a window created opaque see-through, and the
+    // effect state can only be chosen at creation.
+    expect(createPopoverOptions("/app/preload.cjs", false, "darwin")).toMatchObject({
       transparent: true,
-      vibrancy: "popover",
+      backgroundColor: "#00000000",
       visualEffectState: "active",
     });
+  });
+
+  it("keeps the window opaque off macOS, where there is no vibrancy", () => {
+    const options = createPopoverOptions("/app/preload.cjs", false, "linux");
+
+    expect(options.transparent).toBeUndefined();
+    expect(options.backgroundColor).toBe("#0B0B0C");
+  });
+
+  it("adds popover vibrancy at creation when glass was already on", () => {
+    expect(createPopoverOptions("/app/preload.cjs", true, "darwin").vibrancy).toBe("popover");
   });
 
   it("keeps the renderer isolated behind the preload bridge", () => {
@@ -211,21 +217,19 @@ describe("resolvePopoverTranslucency", () => {
 });
 
 describe("applyPopoverGlass", () => {
-  it("paints a live window as glass: clear background and popover vibrancy", () => {
-    const window = { setVibrancy: vi.fn(), setBackgroundColor: vi.fn() };
+  it("turns popover vibrancy on for a live window", () => {
+    const window = { setVibrancy: vi.fn() };
 
     applyPopoverGlass(window, true);
 
-    expect(window.setBackgroundColor).toHaveBeenCalledWith("#00000000");
     expect(window.setVibrancy).toHaveBeenCalledWith("popover");
   });
 
-  it("repaints it opaque again with the stage colour and no vibrancy", () => {
-    const window = { setVibrancy: vi.fn(), setBackgroundColor: vi.fn() };
+  it("turns vibrancy off again", () => {
+    const window = { setVibrancy: vi.fn() };
 
     applyPopoverGlass(window, false);
 
     expect(window.setVibrancy).toHaveBeenCalledWith(null);
-    expect(window.setBackgroundColor).toHaveBeenCalledWith("#0B0B0C");
   });
 });

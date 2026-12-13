@@ -128,25 +128,29 @@ export function resolvePopoverTranslucency(
 
 // Repaints a live popover window as glass or opaque, so changing the setting or
 // Reduce Transparency never replaces the window and loses an unsent prompt or a
-// running agent turn.
-export function applyPopoverGlass(window: Pick<BrowserWindow, "setVibrancy" | "setBackgroundColor">, active: boolean): void {
-  if (active) {
-    window.setBackgroundColor("#00000000");
-    window.setVibrancy("popover");
-  } else {
-    window.setVibrancy(null);
-    window.setBackgroundColor(OPAQUE_POPOVER_BACKGROUND);
-  }
+// running agent turn. On macOS the window is always transparent (see
+// createPopoverOptions); setVibrancy alone does not make an opaque window
+// see-through.
+export function applyPopoverGlass(window: Pick<BrowserWindow, "setVibrancy">, active: boolean): void {
+  window.setVibrancy(active ? "popover" : null);
 }
 
-export function createPopoverOptions(preloadPath: string, translucent = false): BrowserWindowConstructorOptions {
+export function createPopoverOptions(
+  preloadPath: string,
+  translucent = false,
+  platform: NodeJS.Platform = process.platform,
+): BrowserWindowConstructorOptions {
   return {
-    // visualEffectState is a creation-only option and "active" keeps the blur on:
-    // the panel never activates the app, and the default "followWindow" would
-    // render it flat. Passing it always lets applyPopoverGlass switch vibrancy on
-    // and off later without replacing the window and losing its page.
-    visualEffectState: "active",
-    ...(translucent ? { transparent: true, backgroundColor: "#00000000", vibrancy: "popover" as const } : {}),
+    // Transparency and visualEffectState are creation-only options, so on macOS
+    // the window always starts transparent with an "active" effect state (the
+    // panel never activates the app, and "followWindow" would render the blur
+    // flat). The renderer paints the opaque look itself, which lets
+    // applyPopoverGlass switch vibrancy on and off later without replacing the
+    // window and losing its page. Elsewhere the window stays opaque.
+    ...(platform === "darwin"
+      ? { transparent: true, backgroundColor: "#00000000", visualEffectState: "active" as const }
+      : { backgroundColor: OPAQUE_POPOVER_BACKGROUND }),
+    ...(translucent ? { vibrancy: "popover" as const } : {}),
     width: DEFAULT_POPOVER_SIZE.width,
     height: DEFAULT_POPOVER_SIZE.height,
     type: "panel",
