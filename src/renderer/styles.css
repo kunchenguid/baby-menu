@@ -536,7 +536,7 @@ button:disabled,
   opacity: 0.32;
 }
 
-/* Opt-in glass. The attribute is set only when the host created the window with
+/* Opt-in glass. The attribute is set only when the host paints the window with
    vibrancy, so the window's own backdrop blur shows through these tinted
    surfaces. The bands that used the opaque stage colour go clear, otherwise they
    would read as solid stripes across the glass. */

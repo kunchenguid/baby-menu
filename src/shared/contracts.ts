@@ -307,7 +307,7 @@ export type BabyMenuApi = {
   settings: {
     get: () => Promise<BabyMenuSettings>;
     setOpenAtLogin: (openAtLogin: boolean) => Promise<BabyMenuSettings>;
-    /** Turns the frosted-glass popover on or off; the host recreates the popover window. */
+    /** Turns the frosted-glass popover on or off; the host repaints the existing window. */
     setTranslucentPopover: (translucentPopover: boolean) => Promise<BabyMenuSettings>;
     /** Sets how transparent the glass popover is, in percent; clamped to 10 to 90. */
     setTranslucentPopoverTransparency: (percent: number) => Promise<BabyMenuSettings>;

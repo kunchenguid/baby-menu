@@ -49,7 +49,7 @@ The bar labels the real diff (`Added the cpu extension`, `Updated the layout`) s
 
 Open the popover header to reload the layout, reach Settings (an overlay that preserves your menu state), quit, or install an update.
 Reloading the layout remounts the widget canvas and root layout while preserving the agent conversation and Settings state.
-Settings lets you toggle launch-at-login, pick the embedded agent, and manage custom ACP agents.
+Use Settings for [appearance preferences](docs/configuration.md#appearance), launch-at-login, embedded agent selection, and custom ACP agent management.
 
 ## Install Details
 

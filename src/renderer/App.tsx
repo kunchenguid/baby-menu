@@ -122,7 +122,7 @@ function useDropHeaderAutoFocus() {
   }, []);
 }
 
-// Mirrors the window glass the host actually created, so the surfaces turn
+// Mirrors the window glass the host actually paints, so the surfaces turn
 // translucent only when there is vibrancy behind them to blur.
 function useTranslucentPopover() {
   useEffect(() => {
