@@ -124,9 +124,12 @@ describe("settings view", () => {
 
   it("refreshes the glass note and slider when Reduce Transparency changes while Settings is open", async () => {
     let onChange: (() => void) | undefined;
+    let reduced = false;
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn(() => ({
-      matches: false,
+      get matches() {
+        return reduced;
+      },
       addEventListener: (_type: string, listener: () => void) => {
         onChange = listener;
       },
@@ -144,10 +147,42 @@ describe("settings view", () => {
         agentName: "claude",
         agents: [],
       });
+      reduced = true;
       onChange?.();
 
       expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
       expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("clears the Reduce Transparency note when the system turns it off, even if the host still reports it", async () => {
+    let onChange: (() => void) | undefined;
+    let reduced = true;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      get matches() {
+        return reduced;
+      },
+      addEventListener: (_type: string, listener: () => void) => {
+        onChange = listener;
+      },
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      installBabyMenuApi({
+        translucentPopover: true,
+        translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+      });
+      render(<SettingsView sections={[]} />);
+      expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+
+      reduced = false;
+      onChange?.();
+
+      await waitFor(() => expect(screen.queryByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeNull());
+      expect(await screen.findByRole("slider", { name: "window transparency" })).toBeTruthy();
     } finally {
       window.matchMedia = originalMatchMedia;
     }

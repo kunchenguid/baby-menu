@@ -16,7 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
-import { applyGlass, applyGlassTransparency } from "../glass";
+import { applyGlass, applyGlassTransparency, effectiveBlockedReason } from "../glass";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -49,7 +49,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
       if (cancelled) return;
       setOpenAtLogin(settings.openAtLogin);
       setTranslucentPopover(settings.translucentPopover === true);
-      setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
+      setTranslucentBlockedReason(effectiveBlockedReason(settings.translucentPopoverBlockedReason));
       if (settings.translucentPopoverTransparency !== undefined) setTransparency(settings.translucentPopoverTransparency);
       setAgents(settings.agents);
       setAgentName(settings.agentName);
@@ -69,7 +69,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     const refresh = () => {
       void window.babyMenu?.settings?.get().then((settings) => {
         if (cancelled) return;
-        setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
+        setTranslucentBlockedReason(effectiveBlockedReason(settings.translucentPopoverBlockedReason));
       });
     };
     reduced.addEventListener("change", refresh);
@@ -90,7 +90,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     const result = await window.babyMenu.settings.setTranslucentPopover(next);
     setTranslucentPopover(result.translucentPopover === true);
     applyGlass(result);
-    setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
+    setTranslucentBlockedReason(effectiveBlockedReason(result.translucentPopoverBlockedReason));
   }
 
   async function changeTransparency(next: number) {

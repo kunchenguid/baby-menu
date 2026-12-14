@@ -1,4 +1,5 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from "electron";
+import { REDUCE_TRANSPARENCY_BLOCKED_REASON } from "../shared/popover-glass";
 
 type PopoverRendererWindow = Pick<BrowserWindow, "loadURL" | "loadFile">;
 
@@ -109,7 +110,7 @@ export function resolvePopoverTranslucency(
   if (!requested) return { active: false };
   if (platform !== "darwin") return { active: false, blockedReason: "Translucent window is only available on macOS." };
   if (prefersReducedTransparency) {
-    return { active: false, blockedReason: "Reduce Transparency is on in macOS Accessibility settings." };
+    return { active: false, blockedReason: REDUCE_TRANSPARENCY_BLOCKED_REASON };
   }
   return { active: true };
 }
