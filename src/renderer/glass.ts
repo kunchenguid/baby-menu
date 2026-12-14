@@ -1,5 +1,4 @@
 import type { BabyMenuSettings } from "../shared/contracts";
-import { REDUCE_TRANSPARENCY_BLOCKED_REASON } from "../shared/popover-glass";
 
 // The shell tint is the share of the window that stays opaque: 100 minus the
 // transparency the user picked.
@@ -13,19 +12,36 @@ type GlassSettings = Pick<
   "translucentPopover" | "translucentPopoverBlockedReason" | "translucentPopoverTransparency"
 >;
 
-// The host's Reduce Transparency reading can lag the renderer's own media query
-// when the system setting flips, so that one reason defers to the media query.
-export function effectiveBlockedReason(reason: string | undefined): string | undefined {
-  const reduced = window.matchMedia?.("(prefers-reduced-transparency: reduce)").matches === true;
-  return reason === REDUCE_TRANSPARENCY_BLOCKED_REASON && !reduced ? undefined : reason;
-}
-
 // Mirrors the window glass the host paints. The renderer also reads the system's
 // Reduce Transparency itself so it can follow a change while the popover is open.
 export function applyGlass(settings: GlassSettings): void {
   const reduced = window.matchMedia?.("(prefers-reduced-transparency: reduce)").matches === true;
-  const active =
-    settings.translucentPopover === true && !effectiveBlockedReason(settings.translucentPopoverBlockedReason) && !reduced;
+  const active = settings.translucentPopover === true && !settings.translucentPopoverBlockedReason && !reduced;
   document.documentElement.toggleAttribute("data-translucent", active);
   applyGlassTransparency(settings.translucentPopoverTransparency);
+}
+
+// The host is authoritative for the blocked reason. Its own Reduce Transparency
+// reading can trail the renderer's media query, so re-read once more shortly after.
+export function watchReducedTransparency(onSettings: (settings: BabyMenuSettings) => void): () => void {
+  const query = window.matchMedia?.("(prefers-reduced-transparency: reduce)");
+  if (!query?.addEventListener) return () => undefined;
+  let cancelled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = () => {
+    void window.babyMenu?.settings?.get().then((settings) => {
+      if (!cancelled) onSettings(settings);
+    });
+  };
+  const onChange = () => {
+    read();
+    clearTimeout(timer);
+    timer = setTimeout(read, 300);
+  };
+  query.addEventListener("change", onChange);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    query.removeEventListener("change", onChange);
+  };
 }

@@ -3,7 +3,7 @@ import { Power, RotateCw, Settings, X } from "lucide-react";
 import { Button, Tooltip } from "../ui";
 import { AgentChat } from "./agent/AgentChat";
 import { MenuSurface } from "./menu/MenuSurface";
-import { applyGlass } from "./glass";
+import { applyGlass, watchReducedTransparency } from "./glass";
 import { measurePopoverContentSize } from "./popover-content-height";
 import { SettingsView } from "./settings/SettingsView";
 import { UpdateIndicator } from "./UpdateIndicator";
@@ -127,17 +127,13 @@ function useDropHeaderAutoFocus() {
 function useTranslucentPopover() {
   useEffect(() => {
     let cancelled = false;
-    const sync = () => {
-      void window.babyMenu?.settings?.get().then((settings) => {
-        if (!cancelled) applyGlass(settings);
-      });
-    };
-    sync();
-    const reduced = window.matchMedia?.("(prefers-reduced-transparency: reduce)");
-    reduced?.addEventListener?.("change", sync);
+    void window.babyMenu?.settings?.get().then((settings) => {
+      if (!cancelled) applyGlass(settings);
+    });
+    const stopWatching = watchReducedTransparency(applyGlass);
     return () => {
       cancelled = true;
-      reduced?.removeEventListener?.("change", sync);
+      stopWatching();
     };
   }, []);
 }

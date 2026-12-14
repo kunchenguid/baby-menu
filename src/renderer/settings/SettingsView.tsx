@@ -16,7 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
-import { applyGlass, applyGlassTransparency, effectiveBlockedReason } from "../glass";
+import { applyGlass, applyGlassTransparency, watchReducedTransparency } from "../glass";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -49,7 +49,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
       if (cancelled) return;
       setOpenAtLogin(settings.openAtLogin);
       setTranslucentPopover(settings.translucentPopover === true);
-      setTranslucentBlockedReason(effectiveBlockedReason(settings.translucentPopoverBlockedReason));
+      setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
       if (settings.translucentPopoverTransparency !== undefined) setTransparency(settings.translucentPopoverTransparency);
       setAgents(settings.agents);
       setAgentName(settings.agentName);
@@ -62,22 +62,10 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
 
   // Reduce Transparency can change while Settings is open; the host recomputes
   // whether glass is blocked, so ask it again to refresh the switch note and slider.
-  useEffect(() => {
-    const reduced = window.matchMedia?.("(prefers-reduced-transparency: reduce)");
-    if (!reduced?.addEventListener) return undefined;
-    let cancelled = false;
-    const refresh = () => {
-      void window.babyMenu?.settings?.get().then((settings) => {
-        if (cancelled) return;
-        setTranslucentBlockedReason(effectiveBlockedReason(settings.translucentPopoverBlockedReason));
-      });
-    };
-    reduced.addEventListener("change", refresh);
-    return () => {
-      cancelled = true;
-      reduced.removeEventListener("change", refresh);
-    };
-  }, []);
+  useEffect(
+    () => watchReducedTransparency((settings) => setTranslucentBlockedReason(settings.translucentPopoverBlockedReason)),
+    [],
+  );
 
   async function toggle(next: boolean) {
     if (!window.babyMenu?.settings) return;
@@ -90,7 +78,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     const result = await window.babyMenu.settings.setTranslucentPopover(next);
     setTranslucentPopover(result.translucentPopover === true);
     applyGlass(result);
-    setTranslucentBlockedReason(effectiveBlockedReason(result.translucentPopoverBlockedReason));
+    setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
   }
 
   async function changeTransparency(next: number) {

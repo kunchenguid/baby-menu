@@ -157,34 +157,35 @@ describe("settings view", () => {
     }
   });
 
-  it("clears the Reduce Transparency note when the system turns it off, even if the host still reports it", async () => {
+  it("re-reads the host after Reduce Transparency changes, so a lagging first read cannot leave the note stale", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let onChange: (() => void) | undefined;
-    let reduced = true;
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn(() => ({
-      get matches() {
-        return reduced;
-      },
+      matches: false,
       addEventListener: (_type: string, listener: () => void) => {
         onChange = listener;
       },
       removeEventListener: vi.fn(),
     })) as unknown as typeof window.matchMedia;
     try {
-      installBabyMenuApi({
-        translucentPopover: true,
-        translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
-      });
+      const reason = "Reduce Transparency is on in macOS Accessibility settings.";
+      const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverBlockedReason: reason });
       render(<SettingsView sections={[]} />);
-      expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+      expect(await screen.findByText(reason)).toBeTruthy();
 
-      reduced = false;
+      // First read after the change still carries the host's old reason; the host catches up later.
+      vi.mocked(api.settings.get)
+        .mockResolvedValueOnce({ openAtLogin: false, translucentPopover: true, translucentPopoverBlockedReason: reason, agentName: "claude", agents: [] })
+        .mockResolvedValue({ openAtLogin: false, translucentPopover: true, agentName: "claude", agents: [] });
       onChange?.();
+      await vi.advanceTimersByTimeAsync(400);
 
-      await waitFor(() => expect(screen.queryByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeNull());
+      await waitFor(() => expect(screen.queryByText(reason)).toBeNull());
       expect(await screen.findByRole("slider", { name: "window transparency" })).toBeTruthy();
     } finally {
       window.matchMedia = originalMatchMedia;
+      vi.useRealTimers();
     }
   });
 
