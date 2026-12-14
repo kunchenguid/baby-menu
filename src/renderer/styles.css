@@ -4,12 +4,20 @@
   box-sizing: border-box;
 }
 
+/* Opaque unless glass is on: a dialog can make the window taller than
+   .app-shell, and the transparent macOS window would show the desktop there. */
 html,
 body,
 #root {
   margin: 0;
   width: 100%;
   background: var(--bg-stage);
+}
+
+html[data-translucent],
+html[data-translucent] body,
+html[data-translucent] #root {
+  background: transparent;
 }
 
 body {
@@ -526,4 +534,41 @@ button:disabled,
   background: transparent;
   cursor: not-allowed;
   opacity: 0.32;
+}
+
+/* Opt-in glass. The attribute is set only when the host paints the window with
+   vibrancy, so the window's own backdrop blur shows through these tinted
+   surfaces. The bands that used the opaque stage colour go clear, otherwise they
+   would read as solid stripes across the glass. */
+/* Cards, inputs and widgets paint with the surface tokens. Left opaque they hide
+   the glass behind solid grey blocks, so on glass they become light veils. Both
+   the host's legacy tokens and the Tailwind theme tokens widgets compile against
+   are covered. */
+html[data-translucent] {
+  --bg-surface: rgba(255, 255, 255, 0.05);
+  --bg-elevated: rgba(255, 255, 255, 0.08);
+  --bg-pressed: rgba(255, 255, 255, 0.12);
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-elevated: rgba(255, 255, 255, 0.08);
+  --color-pressed: rgba(255, 255, 255, 0.12);
+}
+
+html[data-translucent] .app-shell {
+  background: color-mix(in srgb, var(--bg-stage) var(--glass-tint, 32%), transparent);
+}
+
+/* The covered menu stays mounted (and inert) under settings so its state
+   survives; on glass it must also be invisible, or it shows through the overlay. */
+html[data-translucent] .app-view[inert] {
+  visibility: hidden;
+}
+
+html[data-translucent] .settings-overlay {
+  background: transparent;
+}
+
+html[data-translucent] .runstrip,
+html[data-translucent] .sessionbar,
+html[data-translucent] .composer-wrap {
+  background: transparent;
 }

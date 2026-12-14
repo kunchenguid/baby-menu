@@ -1,4 +1,4 @@
-import { app, BrowserWindow, screen, shell, type Rectangle } from "electron";
+import { app, BrowserWindow, nativeTheme, screen, shell, type Rectangle } from "electron";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BabyMenuCustomAgentInput, BabyMenuSettings } from "../shared/contracts";
@@ -11,16 +11,18 @@ import { registerIpcHandlers } from "./ipc";
 import {
   DEFAULT_POPOVER_SIZE,
   calculatePopoverBounds,
+  applyPopoverGlass,
   createPopoverOptions,
   createRendererReloadBudget,
   loadPopoverRenderer,
+  resolvePopoverTranslucency,
   responsivePopoverSize,
   type Size,
 } from "./popover";
 import { createBackgroundTaskScheduler } from "./background-task-scheduler";
 import { createExtensionDatabase } from "./extension-database";
 import { createNotifier } from "./notifier";
-import { createPreferencesService } from "./preferences";
+import { DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY, createPreferencesService } from "./preferences";
 import { createBackgroundTaskSource, createServerActionRegistry } from "./server-action-registry";
 import { getDefaultTelemetry, initDefaultTelemetry } from "./telemetry";
 import { expandProcessPathForGuiLaunch } from "./shell-path";
@@ -44,6 +46,7 @@ let popoverWindow: BrowserWindow | null = null;
 let activeTray: BabyMenuTray | null = null;
 let latestTrayBounds: Rectangle | null = null;
 let latestPopoverSize: Size = DEFAULT_POPOVER_SIZE;
+let translucentPopoverRequested = false;
 
 export function getActiveBabyMenuTray(): BabyMenuTray | null {
   return activeTray;
@@ -53,11 +56,20 @@ function currentDirname(): string {
   return typeof __dirname === "string" ? __dirname : fileURLToPath(new URL(".", import.meta.url));
 }
 
+function currentTranslucency() {
+  return resolvePopoverTranslucency(translucentPopoverRequested, process.platform, nativeTheme.prefersReducedTransparency);
+}
+
+function applyPopoverTranslucency(): void {
+  if (!popoverWindow || popoverWindow.isDestroyed()) return;
+  applyPopoverGlass(popoverWindow, currentTranslucency().active);
+}
+
 async function createPopoverWindow(): Promise<BrowserWindow> {
   if (popoverWindow && !popoverWindow.isDestroyed()) return popoverWindow;
 
   const dirname = currentDirname();
-  popoverWindow = new BrowserWindow(createPopoverOptions(join(dirname, "../preload/index.cjs")));
+  popoverWindow = new BrowserWindow(createPopoverOptions(join(dirname, "../preload/index.cjs"), currentTranslucency().active));
   popoverWindow.on("blur", () => {
     if (process.env.BABY_MENU_KEEP_POPOVER_OPEN === "1") return;
     popoverWindow?.hide();
@@ -188,6 +200,8 @@ export async function startBabyMenuApp(): Promise<void> {
     allowOpenAtLogin,
   });
   const persistedPreferences = await preferences.apply();
+  translucentPopoverRequested = persistedPreferences.translucentPopover === true;
+  nativeTheme.on("updated", applyPopoverTranslucency);
 
   // Built-in claude/codex agents are driven by the bundled clean-room ACP
   // adapters. Run them with the bundled Electron as Node (ELECTRON_RUN_AS_NODE)
@@ -227,6 +241,10 @@ export async function startBabyMenuApp(): Promise<void> {
     const current = await preferences.get();
     return {
       openAtLogin: current.openAtLogin,
+      translucentPopover: current.translucentPopover === true,
+      translucentPopoverBlockedReason: currentTranslucency().blockedReason,
+      translucentPopoverTransparency:
+        current.translucentPopoverTransparency ?? DEFAULT_TRANSLUCENT_POPOVER_TRANSPARENCY,
       agentName: agentRuntime.currentAgent,
       agentSwitchDisabledReason: agentRuntime.agentSwitchDisabledReason,
       agents: agentCatalog.options(),
@@ -237,6 +255,16 @@ export async function startBabyMenuApp(): Promise<void> {
     get: buildSettings,
     async setOpenAtLogin(openAtLogin: boolean) {
       await preferences.setOpenAtLogin(openAtLogin);
+      return buildSettings();
+    },
+    async setTranslucentPopover(translucentPopover: boolean) {
+      await preferences.setTranslucentPopover(translucentPopover);
+      translucentPopoverRequested = translucentPopover;
+      applyPopoverTranslucency();
+      return buildSettings();
+    },
+    async setTranslucentPopoverTransparency(percent: number) {
+      await preferences.setTranslucentPopoverTransparency(percent);
       return buildSettings();
     },
     async setAgent(agentName: string) {

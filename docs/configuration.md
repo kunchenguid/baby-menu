@@ -30,6 +30,13 @@ If the failed turn edited files before stopping, Baby Menu keeps those partial c
 
 The Codex adapter reads only the top-level `model` from `$CODEX_HOME/config.toml` or `~/.codex/config.toml` and passes it as `--model`, because it otherwise runs Codex with `--ignore-user-config`.
 
+## Appearance
+
+In Settings, turn on **translucent window** for a frosted-glass popover on macOS. It is off by default; the page stays opaque while glass is off.
+When glass is active, use the **window transparency** slider to adjust how much shows through. Both choices persist across launches and repaint the live window without replacing it or resetting the conversation.
+
+macOS **Reduce Transparency** takes precedence over the saved glass preference, including when it changes while the popover is open. Glass also stays off on other platforms. Settings explains why glass is blocked and hides the slider until glass can take effect.
+
 ## Custom ACP agents
 
 Add agents from Settings (id, optional label, ACP launch command) or by editing `agents.json` directly.

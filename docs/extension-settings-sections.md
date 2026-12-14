@@ -6,7 +6,7 @@ The open questions below were resolved along the recommended lines; see "Resolve
 ## Goal
 
 Let an extension contribute its own section to the Settings page, so a user can configure the extension (API account, thresholds, units, which calendar, refresh cadence) without editing code.
-`SettingsView` renders app-level settings first (launch at login, embedded agent selection, and custom ACP agent management), followed by any settings sections discovered from extensions.
+`SettingsView` renders [app-level settings](configuration.md) first, followed by any settings sections discovered from extensions.
 
 ## Why this shape
 
