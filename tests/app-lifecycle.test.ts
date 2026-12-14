@@ -59,6 +59,7 @@ vi.mock("electron", () => ({
   BrowserWindow,
   protocol,
   screen: { getDisplayNearestPoint },
+  nativeTheme: { on: vi.fn(), prefersReducedTransparency: false },
   shell: { openExternal: vi.fn(async () => undefined) },
 }));
 

@@ -74,6 +74,49 @@ describe("preferences service", () => {
     await expect(readFile(join(userDataDir, "preferences.json"), "utf8")).resolves.toContain('"openAtLogin": false');
   });
 
+  it("keeps the translucent popover off until the user opts in, and stores it only while on", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    await expect(service.get()).resolves.toEqual({ openAtLogin: false });
+    await expect(service.setTranslucentPopover(true)).resolves.toEqual({ openAtLogin: false, translucentPopover: true });
+    await expect(service.get()).resolves.toEqual({ openAtLogin: false, translucentPopover: true });
+    await expect(service.setTranslucentPopover(false)).resolves.toEqual({ openAtLogin: false });
+  });
+
+  it("stores the glass transparency within its 10 to 90 range", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    await expect(service.setTranslucentPopoverTransparency(45)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 45 });
+    await expect(service.setTranslucentPopoverTransparency(100)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 90 });
+    await expect(service.setTranslucentPopoverTransparency(0)).resolves.toEqual({ openAtLogin: false, translucentPopoverTransparency: 10 });
+  });
+
+  it("keeps the last slider value and the agent choice when saves overlap", async () => {
+    const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
+    tempDirs.push(userDataDir);
+    const service = createPreferencesService({ userDataDir, app: { setLoginItemSettings: vi.fn() }, defaultOpenAtLogin: false });
+
+    // A slider drag saves on every step without waiting for the previous save.
+    await Promise.all([
+      service.setTranslucentPopover(true),
+      service.setAgent("codex"),
+      service.setTranslucentPopoverTransparency(20),
+      service.setTranslucentPopoverTransparency(30),
+      service.setTranslucentPopoverTransparency(40),
+    ]);
+
+    await expect(service.get()).resolves.toEqual({
+      openAtLogin: false,
+      agentName: "codex",
+      translucentPopover: true,
+      translucentPopoverTransparency: 40,
+    });
+  });
+
   it("has no agent preference until the user picks one", async () => {
     const userDataDir = await mkdtemp(join(tmpdir(), "baby-menu-prefs-"));
     tempDirs.push(userDataDir);

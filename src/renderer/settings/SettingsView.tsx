@@ -16,6 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
+import { applyGlass, applyGlassTransparency, watchReducedTransparency } from "../glass";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -28,6 +29,9 @@ type SettingsViewProps = {
 
 export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = {}) {
   const [openAtLogin, setOpenAtLogin] = useState(false);
+  const [translucentPopover, setTranslucentPopover] = useState(false);
+  const [transparency, setTransparency] = useState(68);
+  const [translucentBlockedReason, setTranslucentBlockedReason] = useState<string | undefined>();
   const [agents, setAgents] = useState<BabyMenuAgentOption[]>([]);
   const [agentName, setAgentName] = useState("");
   const [agentSwitchDisabledReason, setAgentSwitchDisabledReason] = useState<string | undefined>();
@@ -44,6 +48,9 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     void window.babyMenu?.settings?.get().then((settings) => {
       if (cancelled) return;
       setOpenAtLogin(settings.openAtLogin);
+      setTranslucentPopover(settings.translucentPopover === true);
+      setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
+      if (settings.translucentPopoverTransparency !== undefined) setTransparency(settings.translucentPopoverTransparency);
       setAgents(settings.agents);
       setAgentName(settings.agentName);
       setAgentSwitchDisabledReason(settings.agentSwitchDisabledReason);
@@ -53,10 +60,31 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
     };
   }, []);
 
+  // Reduce Transparency can change while Settings is open; the host recomputes
+  // whether glass is blocked, so ask it again to refresh the switch note and slider.
+  useEffect(
+    () => watchReducedTransparency((settings) => setTranslucentBlockedReason(settings.translucentPopoverBlockedReason)),
+    [],
+  );
+
   async function toggle(next: boolean) {
     if (!window.babyMenu?.settings) return;
     const result = await window.babyMenu.settings.setOpenAtLogin(next);
     setOpenAtLogin(result.openAtLogin);
+  }
+
+  async function toggleTranslucent(next: boolean) {
+    if (!window.babyMenu?.settings) return;
+    const result = await window.babyMenu.settings.setTranslucentPopover(next);
+    setTranslucentPopover(result.translucentPopover === true);
+    applyGlass(result);
+    setTranslucentBlockedReason(result.translucentPopoverBlockedReason);
+  }
+
+  async function changeTransparency(next: number) {
+    setTransparency(next);
+    applyGlassTransparency(next);
+    await window.babyMenu?.settings?.setTranslucentPopoverTransparency(next);
   }
 
   function applySettings(result: BabyMenuSettings) {
@@ -124,6 +152,34 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
           </span>
           <Switch checked={openAtLogin} onCheckedChange={(next) => void toggle(next)} aria-label="launch at system start" />
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm text-ink">translucent window</span>
+            <span className="text-xs text-ink-soft">
+              {translucentBlockedReason ?? "Frosted glass behind the popover."}
+            </span>
+          </span>
+          <Switch
+            checked={translucentPopover}
+            onCheckedChange={(next) => void toggleTranslucent(next)}
+            aria-label="translucent window"
+          />
+        </div>
+        {translucentPopover && !translucentBlockedReason ? (
+          <label className="flex items-center justify-between gap-4">
+            <span className="text-xs text-ink-soft">transparency {transparency}%</span>
+            <input
+              type="range"
+              min={10}
+              max={90}
+              step={1}
+              value={transparency}
+              aria-label="window transparency"
+              className="w-40 accent-signal"
+              onChange={(event) => void changeTransparency(Number(event.target.value))}
+            />
+          </label>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-2" role="radiogroup" aria-label="agent">

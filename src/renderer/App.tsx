@@ -3,6 +3,7 @@ import { Power, RotateCw, Settings, X } from "lucide-react";
 import { Button, Tooltip } from "../ui";
 import { AgentChat } from "./agent/AgentChat";
 import { MenuSurface } from "./menu/MenuSurface";
+import { applyGlass, watchReducedTransparency } from "./glass";
 import { measurePopoverContentSize } from "./popover-content-height";
 import { SettingsView } from "./settings/SettingsView";
 import { UpdateIndicator } from "./UpdateIndicator";
@@ -16,6 +17,7 @@ export function App() {
   const [reloadNonce, setReloadNonce] = useState(0);
   const shellRef = useRef<HTMLElement>(null);
   usePopoverContentHeight();
+  useTranslucentPopover();
   useDropHeaderAutoFocus();
 
   const settingsOpen = view === "settings";
@@ -117,6 +119,22 @@ function useDropHeaderAutoFocus() {
     drop();
     window.addEventListener("focus", drop);
     return () => window.removeEventListener("focus", drop);
+  }, []);
+}
+
+// Mirrors the window glass the host actually paints, so the surfaces turn
+// translucent only when there is vibrancy behind them to blur.
+function useTranslucentPopover() {
+  useEffect(() => {
+    let cancelled = false;
+    void window.babyMenu?.settings?.get().then((settings) => {
+      if (!cancelled) applyGlass(settings);
+    });
+    const stopWatching = watchReducedTransparency(applyGlass);
+    return () => {
+      cancelled = true;
+      stopWatching();
+    };
   }, []);
 }
 

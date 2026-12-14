@@ -46,6 +46,7 @@ vi.mock("electron", () => ({
   BrowserWindow: vi.fn(() => browserWindowInstance),
   protocol: { registerSchemesAsPrivileged: vi.fn(), handle: vi.fn() },
   screen: { getDisplayNearestPoint: vi.fn(() => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } })) },
+  nativeTheme: { on: vi.fn(), prefersReducedTransparency: false },
   shell: { openExternal: vi.fn(async () => undefined) },
 }));
 
