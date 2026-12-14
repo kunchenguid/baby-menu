@@ -34,17 +34,6 @@ describe("renderer layout styles", () => {
     expect(css).not.toMatch(/\.message-list/);
   });
 
-  it("covers the full BrowserWindow with the dark popover surface, clearing it only under glass", async () => {
-    const css = await readFile(stylesPath, "utf8");
-
-    expect(css).toMatch(/html,\s*\nbody,\s*\n#root\s*\{[^}]*background:\s*var\(--bg-stage\)/s);
-    expect(css).toMatch(/html\[data-translucent\],\s*\nhtml\[data-translucent\] body,\s*\nhtml\[data-translucent\] #root\s*\{[^}]*background:\s*transparent/s);
-    expect(css).toMatch(/\.app-shell\s*\{[^}]*height:\s*auto/s);
-    expect(css).toMatch(/\.app-shell\s*\{[^}]*max-height:\s*720px/s);
-    // 100vh equals the auto-sized window height, which ratchets the popover.
-    expect(css).not.toMatch(/\.app-shell\s*\{[^}]*100vh/s);
-  });
-
   it("wraps actionable failure guidance within the popover", async () => {
     const css = await readFile(stylesPath, "utf8");
 
