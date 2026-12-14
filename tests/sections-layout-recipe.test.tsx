@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BabyMenuLayout } from "../src/shared/contracts";
 
 // Intent: the sections-layout recipe (tiles on top, each press toggles its panel
@@ -41,6 +41,7 @@ afterAll(() => rm(scratch, { recursive: true, force: true }));
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   delete window.babyMenu;
   delete (globalThis as { __babyMenuSummaries?: unknown }).__babyMenuSummaries;
 });
@@ -125,6 +126,39 @@ describe("sections-layout recipe reference layout", () => {
     expect(panel("alpha").hidden).toBe(true);
   });
 
+  it.each(["exec", "get"] as const)("keeps panels usable when database %s rejects during loading", async (operation) => {
+    stubDb(JSON.stringify(["alpha"]));
+    vi.spyOn(window.babyMenu!.db, operation).mockRejectedValue(new Error("Database unavailable"));
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+
+    for (const widget of widgets) expect(panel(widget.id).hidden).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
+    expect(panel("bravo").hidden).toBe(false);
+  });
+
+  it("reports a failed save while keeping panels usable for later changes", async () => {
+    const rows = stubDb("[]");
+    const error = new Error("SQLITE_FULL");
+    vi.spyOn(window.babyMenu!.db, "run").mockRejectedValueOnce(error);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+
+    fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
+    await waitFor(() => expect(warn).toHaveBeenCalledWith(
+      "Could not save open sections; changes may be lost after restart.",
+      error,
+    ));
+    expect(panel("bravo").hidden).toBe(false);
+    expect(rows.get("open_sections")).toBe("[]");
+
+    fireEvent.click(screen.getByRole("button", { name: /ALPHA/ }));
+    await waitFor(() => expect(JSON.parse(rows.get("open_sections")!)).toEqual(["bravo", "alpha"]));
+    expect(panel("bravo").hidden).toBe(false);
+    expect(panel("alpha").hidden).toBe(false);
+  });
+
   it("keeps a click made before the saved value arrives", async () => {
     const rows = stubDb(JSON.stringify(["alpha"]));
     const db = window.babyMenu!.db;
@@ -151,15 +185,56 @@ describe("sections-layout recipe reference layout", () => {
     expect(rows.get("open_sections")).toBe("[]");
   });
 
-  it("starts a widget closed when it returns after being removed", async () => {
-    stubDb(JSON.stringify(["bravo"]));
+  it("persists widget removal so it returns closed after a layout reload", async () => {
+    const rows = stubDb(JSON.stringify(["bravo"]));
     const view = render(<Layout widgets={widgets} renderWidget={renderWidget} />);
     await waitFor(() => expect(panel("bravo").hidden).toBe(false));
 
     view.rerender(<Layout widgets={[widgets[0], widgets[2]]} renderWidget={renderWidget} />);
+    await waitFor(() => expect(rows.get("open_sections")).toBe("[]"));
+    view.rerender(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    expect(panel("bravo").hidden).toBe(true);
+    view.unmount();
+
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+    expect(panel("bravo").hidden).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /BRAVO/ }));
+    await waitFor(() => expect(rows.get("open_sections")).toBe(JSON.stringify(["bravo"])));
+    expect(panel("bravo").hidden).toBe(false);
+  });
+
+  it.each(["before", "after"])("keeps a removed widget closed when it returns %s a delayed read completes", async (returnTime) => {
+    const rows = stubDb(JSON.stringify(["bravo", "charlie"]));
+    const db = window.babyMenu!.db;
+    const realGet = db.get;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    db.get = (async (...args: Parameters<typeof realGet>) => {
+      const snapshot = await realGet(...args);
+      await gate;
+      return snapshot;
+    }) as typeof realGet;
+    const view = render(<Layout widgets={widgets.slice(0, 2)} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+
+    view.rerender(<Layout widgets={[widgets[0]]} renderWidget={renderWidget} />);
+    if (returnTime === "before") {
+      view.rerender(<Layout widgets={widgets.slice(0, 2)} renderWidget={renderWidget} />);
+    }
+    await act(async () => release());
     view.rerender(<Layout widgets={widgets} renderWidget={renderWidget} />);
 
     expect(panel("bravo").hidden).toBe(true);
+    expect(panel("charlie").hidden).toBe(false);
+    await waitFor(() => expect(rows.get("open_sections")).toBe(JSON.stringify(["charlie"])));
+    view.unmount();
+
+    render(<Layout widgets={widgets} renderWidget={renderWidget} />);
+    await act(async () => undefined);
+    expect(panel("bravo").hidden).toBe(true);
+    expect(panel("charlie").hidden).toBe(false);
   });
 
   it("keeps saved panels pending while the host first passes only a starter widget", async () => {

@@ -76,9 +76,9 @@ const KEY = "open_sections";
 async function loadOpen(): Promise&lt;string[]&gt; {
   const db = window.babyMenu?.db;
   if (!db) return [];
-  await db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
-  const row = await db.get&lt;{ value: string }&gt;(`SELECT value FROM ${TABLE} WHERE key = ?`, [KEY]);
   try {
+    await db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    const row = await db.get&lt;{ value: string }&gt;(`SELECT value FROM ${TABLE} WHERE key = ?`, [KEY]);
     const parsed: unknown = row ? JSON.parse(row.value) : [];
     return Array.isArray(parsed) ? parsed.filter((x): x is string =&gt; typeof x === "string") : [];
   } catch {
@@ -86,11 +86,15 @@ async function loadOpen(): Promise&lt;string[]&gt; {
   }
 }
 
-function saveOpen(open: string[]): void {
-  void window.babyMenu?.db.run(
-    `INSERT INTO ${TABLE} (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    [KEY, JSON.stringify(open)],
-  );
+async function saveOpen(open: string[]): Promise&lt;void&gt; {
+  try {
+    await window.babyMenu?.db.run(
+      `INSERT INTO ${TABLE} (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [KEY, JSON.stringify(open)],
+    );
+  } catch (error) {
+    console.warn("Could not save open sections; changes may be lost after restart.", error);
+  }
 }
 
 // Translucent white over whatever is behind, hairline edge, no shadow, no gradient.
@@ -120,34 +124,38 @@ function Tile({ id, title, isOpen, onToggle }: { id: string; title: string; isOp
 
 export default function Layout({ widgets, renderWidget }: BabyMenuLayoutProps) {
   const [open, setOpen] = useState&lt;string[]&gt;([]);
+  const [saved, setSaved] = useState&lt;string[] | null&gt;(null);
   const touched = useRef(false);
   const ids = widgets.map((w) =&gt; w.id);
-  const idsKey = ids.join("\n");
+  const idsKey = JSON.stringify(ids);
   const seen = useRef(new Set&lt;string&gt;());
+  const removed = useRef(new Set&lt;string&gt;());
 
   useEffect(() =&gt; {
     let live = true;
     void loadOpen().then((saved) =&gt; {
-      // A click made before the saved value arrived wins over it.
-      // Saved ids stay pending until their widgets arrive: the host may first pass only a starter widget.
-      if (live &amp;&amp; !touched.current) setOpen(saved);
+      if (live) setSaved(saved);
     });
     return () =&gt; {
       live = false;
     };
   }, []);
 
-  // A widget that was present and then disappears drops out of the open set, so it starts closed if it returns.
   useEffect(() =&gt; {
+    for (const id of seen.current) {
+      if (!ids.includes(id)) removed.current.add(id);
+    }
     for (const id of ids) seen.current.add(id);
-    setOpen((now) =&gt; now.filter((id) =&gt; !seen.current.has(id) || ids.includes(id)));
-  }, [idsKey]);
+    const source = touched.current || saved === null ? open : saved;
+    const next = source.filter((id) =&gt; !removed.current.has(id));
+    if (next.length !== open.length || next.some((id, i) =&gt; id !== open[i])) setOpen(next);
+    if (saved !== null &amp;&amp; (touched.current || next.length !== saved.length)) void saveOpen(next);
+  }, [idsKey, open, saved]);
 
   const toggle = (id: string) =&gt; {
     touched.current = true;
-    const next = open.includes(id) ? open.filter((x) =&gt; x !== id) : [...open, id];
-    setOpen(next);
-    saveOpen(next);
+    removed.current.delete(id);
+    setOpen((now) =&gt; now.includes(id) ? now.filter((x) =&gt; x !== id) : [...now, id]);
   };
 
   return (
@@ -191,6 +199,7 @@ export function publishSummary(id: string, summary: Summary | null): void {
         <h2>Error Handling</h2>
         <ul>
           <li>If the saved open set cannot be read or parsed, start with every panel closed and keep the layout working.</li>
+          <li>If saving fails, keep the current panels usable and log a warning that their open state may be lost after restart.</li>
           <li>A saved id with no matching widget yet stays pending until that widget arrives, because the host may first pass only a starter widget. A widget that was present and then disappears is dropped from the open set, so it starts closed if it returns.</li>
           <li>If <code>layout.tsx</code> fails to compile, the host falls back to the built-in column and logs a warning. Fix the layout; do not work around the fallback.</li>
           <li>If a widget fails, its own panel shows its own failure state. The tile may show an explicit unavailable summary but must never hide the failure.</li>
