@@ -16,7 +16,7 @@ For the at-a-glance picture, see the "How It Works" diagram in the [README](../R
 
 | Concept | What it is |
 | --- | --- |
-| Recipes | HTML specs under `extensions/recipes/` describing a widget's capability, data sources, fallbacks, and acceptance criteria. The agent reads the matching recipe before implementing. |
+| Recipes | HTML implementation specs for the embedded agent; see [Recipe Authoring](recipes.md). |
 | Custom layouts | An optional root `layout.tsx` arranges the popover canvas. Without it, widgets stack in a column. |
 | Settings sections | Extensions export `BabyMenuSettingsSection` from `widget.tsx`; the host frames each body. |
 | Server actions | Privileged work (shell, network, credentials) lives in `<extension-id>/server.ts`, called via `window.babyMenu.capabilities.invoke(...)`. No per-widget IPC. |
@@ -164,7 +164,7 @@ Public extension surfaces are deliberate, tested contracts:
 | `extensions/babymenu-env.d.ts` | Generated `@babymenu/contracts` declarations copied into extension workspaces       |
 | `extensions/layout.tsx`     | Optional root popover layout component for arranging active widgets                     |
 | `extensions/<id>/`          | Tracked extensions (`widget.tsx` descriptors, `components.tsx` views, `server.ts`)      |
-| `extensions/recipes/*.html` | Self-contained widget specs the agent reads                                            |
+| `extensions/recipes/*.html` | Bundled recipe specs; see [Recipe Authoring](recipes.md)                                |
 | `extensions-dev/`           | Gitignored dev workspace prepared by `scripts/dev.mjs`                                 |
 | `marketing-video/`          | HyperFrames source plus committed MP4/GIF assets for the README hero video             |
 | `~/.baby-menu/extensions/`  | Packaged app extension workspace                                                       |
