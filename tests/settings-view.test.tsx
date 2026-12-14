@@ -115,6 +115,19 @@ describe("settings view", () => {
     expect(document.documentElement.style.getPropertyValue("--glass-tint")).toBe("60%");
   });
 
+  it("restores the last saved transparency and tells the user when saving fails", async () => {
+    const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverTransparency: 68 });
+    vi.mocked(api.settings.setTranslucentPopoverTransparency).mockRejectedValueOnce(new Error("EROFS"));
+    render(<SettingsView sections={[]} />);
+
+    const slider = (await screen.findByRole("slider", { name: "window transparency" })) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: "40" } });
+
+    expect(await screen.findByText(/Could not save the transparency/)).toBeTruthy();
+    expect(slider.value).toBe("68");
+    expect(document.documentElement.style.getPropertyValue("--glass-tint")).toBe("32%");
+  });
+
   it("hides the transparency slider while glass is off", async () => {
     installBabyMenuApi();
     render(<SettingsView sections={[]} />);

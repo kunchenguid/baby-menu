@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   Button,
@@ -31,6 +31,8 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
   const [openAtLogin, setOpenAtLogin] = useState(false);
   const [translucentPopover, setTranslucentPopover] = useState(false);
   const [transparency, setTransparency] = useState(68);
+  const savedTransparency = useRef(68);
+  const [transparencyError, setTransparencyError] = useState<string | null>(null);
   const [translucentBlockedReason, setTranslucentBlockedReason] = useState<string | undefined>();
   const [agents, setAgents] = useState<BabyMenuAgentOption[]>([]);
   const [agentName, setAgentName] = useState("");
@@ -50,7 +52,10 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
       setOpenAtLogin(settings.openAtLogin);
       setTranslucentPopover(settings.translucentPopover === true);
       setTranslucentBlockedReason(settings.translucentPopoverBlockedReason);
-      if (settings.translucentPopoverTransparency !== undefined) setTransparency(settings.translucentPopoverTransparency);
+      if (settings.translucentPopoverTransparency !== undefined) {
+        savedTransparency.current = settings.translucentPopoverTransparency;
+        setTransparency(settings.translucentPopoverTransparency);
+      }
       setAgents(settings.agents);
       setAgentName(settings.agentName);
       setAgentSwitchDisabledReason(settings.agentSwitchDisabledReason);
@@ -84,7 +89,15 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
   async function changeTransparency(next: number) {
     setTransparency(next);
     applyGlassTransparency(next);
-    await window.babyMenu?.settings?.setTranslucentPopoverTransparency(next);
+    setTransparencyError(null);
+    try {
+      await window.babyMenu?.settings?.setTranslucentPopoverTransparency(next);
+      savedTransparency.current = next;
+    } catch {
+      setTransparency(savedTransparency.current);
+      applyGlassTransparency(savedTransparency.current);
+      setTransparencyError("Could not save the transparency; kept the last saved value.");
+    }
   }
 
   function applySettings(result: BabyMenuSettings) {
@@ -180,6 +193,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
             />
           </label>
         ) : null}
+        {transparencyError ? <span className="text-xs text-signal-danger">{transparencyError}</span> : null}
       </section>
 
       <section className="flex flex-col gap-2" role="radiogroup" aria-label="agent">
