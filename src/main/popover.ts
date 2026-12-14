@@ -92,18 +92,6 @@ export function responsivePopoverSize(content: Size, workArea?: Rectangle): Size
   };
 }
 
-// On macOS the popover is a non-activating panel. A panel joins every Space,
-// including another app's full-screen Space, and becomes the key window without
-// activating the app. That lets baby-menu stay an accessory (dock-less) app while
-// the popover opens over whatever the user is looking at, and the key window keeps
-// Chromium's cursor tracking working. Activating the app instead (or switching it
-// to the regular activation policy) makes macOS leave a full-screen Space for the
-// desktop. A popover is never full screen itself, which also keeps the panel's
-// full-screen-auxiliary behavior from conflicting with full-screen-primary.
-// The panel is also transient (hidden in Mission Control): macOS drops a hidden
-// panel from Spaces when a full-screen Space is torn down, and only a transient
-// window is put back on the active Space when it is shown again. Without that the
-// popover reports itself visible and focused while it is on no Space the user sees.
 export type PopoverTranslucency = {
   /** The window is actually drawn as glass. */
   active: boolean;
@@ -135,6 +123,18 @@ export function applyPopoverGlass(window: Pick<BrowserWindow, "setVibrancy">, ac
   window.setVibrancy(active ? "popover" : null);
 }
 
+// On macOS the popover is a non-activating panel. A panel joins every Space,
+// including another app's full-screen Space, and becomes the key window without
+// activating the app. That lets baby-menu stay an accessory (dock-less) app while
+// the popover opens over whatever the user is looking at, and the key window keeps
+// Chromium's cursor tracking working. Activating the app instead (or switching it
+// to the regular activation policy) makes macOS leave a full-screen Space for the
+// desktop. A popover is never full screen itself, which also keeps the panel's
+// full-screen-auxiliary behavior from conflicting with full-screen-primary.
+// The panel is also transient (hidden in Mission Control): macOS drops a hidden
+// panel from Spaces when a full-screen Space is torn down, and only a transient
+// window is put back on the active Space when it is shown again. Without that the
+// popover reports itself visible and focused while it is on no Space the user sees.
 export function createPopoverOptions(
   preloadPath: string,
   translucent = false,
