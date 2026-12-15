@@ -9,7 +9,7 @@ export type AgentRun = {
   startedAt: number;
   statusText?: string;
   // True when this run strip was restored from the main process (a turn that is
-  // still running but whose original send() promise lives in an unmounted
+  // still running but whose original runTurn() promise lives in an unmounted
   // instance). Recovered runs are polled until the turn ends.
   recovered?: boolean;
 };
@@ -78,9 +78,9 @@ export function useAgentRuntime() {
     void reconcile();
   }, [reconcile]);
 
-  // While a restored run strip is showing (a turn whose send() promise is not in
+  // While a restored run strip is showing (a turn whose runTurn() promise is not in
   // this instance), poll until the turn ends so the prompt flips in at the right
-  // time. Live sends resolve their own promise and never set `recovered`.
+  // time. Live turns handle completion in runTurn() and never set `recovered`.
   useEffect(() => {
     if (!run?.recovered) return undefined;
     const timer = window.setInterval(() => void reconcile(), 1000);
