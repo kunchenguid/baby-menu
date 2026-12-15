@@ -87,9 +87,11 @@ export function useAgentRuntime() {
     return () => window.clearInterval(timer);
   }, [run?.recovered, reconcile]);
 
-  async function send(prompt: string) {
+  // Returns whether the ask was accepted. A refused ask is not queued (overlapping
+  // turns are rejected, see VISION.md), so the caller keeps the user's text.
+  function send(prompt: string): boolean {
     const trimmed = prompt.trim();
-    if (!trimmed || run) return;
+    if (!trimmed || run) return false;
 
     if (pendingChange?.kind === "pending") {
       setNotice({
@@ -97,9 +99,14 @@ export function useAgentRuntime() {
         summary: "Finish this change first",
         hint: "keep or undo before asking again",
       });
-      return;
+      return false;
     }
 
+    void runTurn(trimmed);
+    return true;
+  }
+
+  async function runTurn(trimmed: string) {
     const startedAt = Date.now();
     setNotice(null);
     setRun({
