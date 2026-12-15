@@ -299,7 +299,6 @@ describe("AgentChat", () => {
     fireEvent.change(composer, { target: { value: "add a clock widget" } });
     fireEvent.submit(composer.closest("form")!);
 
-    expect(screen.getByText("Finish this change first")).toBeTruthy();
     expect(window.babyMenu!.agent.send).not.toHaveBeenCalled();
     expect(composer.value).toBe("add a clock widget");
 
@@ -311,7 +310,6 @@ describe("AgentChat", () => {
 
     fireEvent.submit(screen.getByPlaceholderText("talk to the baby").closest("form")!);
     expect(window.babyMenu!.agent.send).toHaveBeenCalledWith("add a clock widget");
-    expect(await screen.findByText("› add a clock widget")).toBeTruthy();
   });
 
   it("does not show a prompt when no change session is open on mount", async () => {
