@@ -277,6 +277,41 @@ describe("AgentChat", () => {
     expect(screen.getByPlaceholderText("talk to the baby")).toBeTruthy();
   });
 
+  it("keeps an ask refused while a change waits for Keep, so it can be sent after Keep", async () => {
+    // Reported bug: asking the agent while a finished change still waited for
+    // Keep or Undo showed "Finish this change first" and cleared the composer, so
+    // after Keep the ask was gone and never reached the agent.
+    installBabyMenuAgentMock({
+      session: {
+        startedClean: true,
+        canSave: true,
+        canRollback: true,
+        head: null,
+        dirty: true,
+        changes: [{ type: "extension", extensionId: "battery", kind: "updated" }],
+      },
+    });
+    window.babyMenu!.git.save = vi.fn(async () => ({ ok: true }));
+    render(<AgentChat />);
+
+    await screen.findByRole("button", { name: "Keep" });
+    const composer = screen.getByPlaceholderText<HTMLTextAreaElement>("talk to the baby");
+    fireEvent.change(composer, { target: { value: "add a clock widget" } });
+    fireEvent.submit(composer.closest("form")!);
+
+    expect(window.babyMenu!.agent.send).not.toHaveBeenCalled();
+    expect(composer.value).toBe("add a clock widget");
+
+    // The refusal notice re-renders the session bars, so look Keep up again.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    });
+    expect(screen.getByPlaceholderText<HTMLTextAreaElement>("talk to the baby").value).toBe("add a clock widget");
+
+    fireEvent.submit(screen.getByPlaceholderText("talk to the baby").closest("form")!);
+    expect(window.babyMenu!.agent.send).toHaveBeenCalledWith("add a clock widget");
+  });
+
   it("does not show a prompt when no change session is open on mount", async () => {
     const agent = installBabyMenuAgentMock({ session: null });
     render(<AgentChat />);
