@@ -32,6 +32,16 @@ if (prompt.includes("EXIT_NONZERO")) {
   process.exit(42);
 }
 
+if (prompt.includes("PROVIDER_AUTH_ERROR_NESTED")) {
+  // Real codex shape: earlier `error` events carry a top-level message, while
+  // the terminal `turn.failed` nests it under `error.message`.
+  emit({ type: "thread.started", thread_id: "fake-thread" });
+  emit({ type: "turn.started" });
+  emit({ type: "error", message: "401 Unauthorized: Missing bearer or basic authentication in header" });
+  emit({ type: "turn.failed", error: { message: "401 Unauthorized: Missing bearer or basic authentication in header" } });
+  process.exit(1);
+}
+
 if (prompt.includes("PROVIDER_AUTH_ERROR")) {
   emit({ type: "thread.started", thread_id: "fake-thread" });
   emit({ type: "turn.started" });

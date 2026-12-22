@@ -26,9 +26,11 @@ If a send fails, the popover shows bounded, actionable guidance instead of raw p
 For built-in agents, authentication failures prompt you to run `codex login` or launch `claude` and complete sign-in before trying again.
 If the failed turn edited files before stopping, Baby Menu keeps those partial changes available for Keep or Undo; a failed turn with no file changes closes cleanly.
 
-### Codex model exception
+### Codex config exceptions
 
-The Codex adapter reads only the top-level `model` from `$CODEX_HOME/config.toml` or `~/.codex/config.toml` and passes it as `--model`, because it otherwise runs Codex with `--ignore-user-config`.
+The Codex adapter runs Codex with `--ignore-user-config`, so it reads back only two top-level settings from `$CODEX_HOME/config.toml` or `~/.codex/config.toml`.
+It passes `model` as `--model`, and `cli_auth_credentials_store` (for example `keyring` or `file`) unchanged as a `-c` override so a CLI login stored there still authenticates turns.
+When either setting is absent, the adapter leaves it to Codex's own default.
 
 ## Custom ACP agents
 

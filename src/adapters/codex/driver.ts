@@ -19,6 +19,13 @@ export type CodexDriverOptions = {
    * undefined, no `--model` is passed and codex picks its own default.
    */
   model?: string;
+  /**
+   * Top-level `cli_auth_credentials_store` from ~/.codex/config.toml.
+   * `--ignore-user-config` discards it as well, so a keyring or file login
+   * would send no credentials. When set, it is passed through unchanged as a
+   * `-c` override; when undefined, codex uses its own default store.
+   */
+  credentialsStore?: string;
 };
 
 /**
@@ -36,6 +43,7 @@ export type CodexDriverOptions = {
 export class CodexDriver implements SessionDriver {
   private readonly command: string;
   private readonly model: string | null;
+  private readonly credentialsStore: string | null;
   private cwd: string | null = null;
   private threadId: string | null = null;
   private child: ChildProcessWithoutNullStreams | null = null;
@@ -45,6 +53,7 @@ export class CodexDriver implements SessionDriver {
   constructor(options: CodexDriverOptions = {}) {
     this.command = options.command ?? "codex";
     this.model = options.model ?? null;
+    this.credentialsStore = options.credentialsStore ?? null;
   }
 
   async start(cwd: string): Promise<void> {
@@ -71,6 +80,11 @@ export class CodexDriver implements SessionDriver {
       // is a CLI flag, so it survives both the ignore and the resume subcommand
       // (unlike --color), and it points codex at a model the account supports.
       ...(this.model ? ["--model", this.model] : []),
+      // Likewise restore where the CLI login keeps its credentials. `-c` is
+      // accepted by both `exec` and `exec resume`.
+      ...(this.credentialsStore
+        ? ["-c", `cli_auth_credentials_store=${JSON.stringify(this.credentialsStore)}`]
+        : []),
     ];
     // `--color` is valid on `codex exec` but the `resume` subcommand rejects it
     // (clap exits 2), so it stays off the resume path. Output is `--json`

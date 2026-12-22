@@ -30,6 +30,8 @@ export type CodexExecEvent = {
   type?: string;
   thread_id?: string;
   message?: string;
+  /** `turn.failed` nests its failure here instead of a top-level `message`. */
+  error?: { message?: string };
   item?: CodexItem;
 };
 
@@ -56,7 +58,7 @@ export function mapCodexEvent(event: CodexExecEvent): MapResult {
       return { updates: [], stopReason: "end_turn" };
     case "turn.failed":
     case "error":
-      return { updates: [], terminalError: providerTurnError("Codex", event.message) };
+      return { updates: [], terminalError: providerTurnError("Codex", event.message ?? event.error?.message) };
     // thread.started / turn.started carry no ACP content (thread_id is read by
     // the driver directly, not the mapper).
     default:
