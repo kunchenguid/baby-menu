@@ -5,7 +5,7 @@ import { join } from "node:path";
 /**
  * Resolves codex's config/auth home, matching the CLI: $CODEX_HOME if set,
  * otherwise ~/.codex. Auth already resolves via CODEX_HOME (see driver.ts), and
- * the model lives next to it in config.toml.
+ * the model and credential store settings live next to it in config.toml.
  */
 export function codexHome(env: NodeJS.ProcessEnv = process.env): string {
   return env.CODEX_HOME ?? join(homedir(), ".codex");
