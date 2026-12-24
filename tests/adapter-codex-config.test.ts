@@ -2,7 +2,13 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { parseCodexModel, readCodexModel, codexHome } from "../src/adapters/codex/config";
+import {
+  parseCodexModel,
+  readCodexModel,
+  parseCodexCredentialsStore,
+  readCodexCredentialsStore,
+  codexHome,
+} from "../src/adapters/codex/config";
 
 describe("parseCodexModel", () => {
   it("reads a top-level double-quoted model", () => {
@@ -39,6 +45,41 @@ describe("readCodexModel", () => {
   it("returns null when config.toml is missing", async () => {
     const home = await mkdtemp(join(tmpdir(), "codex-home-"));
     expect(readCodexModel(home)).toBeNull();
+  });
+});
+
+describe("parseCodexCredentialsStore", () => {
+  it.each(["file", "keyring", "auto", "ephemeral"])("passes a top-level %s store through unchanged", (store) => {
+    expect(parseCodexCredentialsStore(`cli_auth_credentials_store = "${store}"\n`)).toBe(store);
+  });
+
+  it("reads a single-quoted store next to other top-level keys", () => {
+    const toml = ['model = "gpt-5.5"', "cli_auth_credentials_store = 'keyring'", ""].join("\n");
+    expect(parseCodexCredentialsStore(toml)).toBe("keyring");
+  });
+
+  it("ignores commented-out and table-scoped store keys", () => {
+    const toml = ['# cli_auth_credentials_store = "file"', "[profiles.work]", 'cli_auth_credentials_store = "keyring"', ""].join(
+      "\n",
+    );
+    expect(parseCodexCredentialsStore(toml)).toBeNull();
+  });
+
+  it("returns null when the store is not configured", () => {
+    expect(parseCodexCredentialsStore('model = "gpt-5.5"\n')).toBeNull();
+  });
+});
+
+describe("readCodexCredentialsStore", () => {
+  it("reads cli_auth_credentials_store from <home>/config.toml", async () => {
+    const home = await mkdtemp(join(tmpdir(), "codex-home-"));
+    await writeFile(join(home, "config.toml"), 'model = "gpt-5.5"\ncli_auth_credentials_store = "keyring"\n');
+    expect(readCodexCredentialsStore(home)).toBe("keyring");
+  });
+
+  it("returns null when config.toml is missing", async () => {
+    const home = await mkdtemp(join(tmpdir(), "codex-home-"));
+    expect(readCodexCredentialsStore(home)).toBeNull();
   });
 });
 

@@ -47,7 +47,7 @@ An unchanged `server.ts` module instance stays alive across invokes and backgrou
 
 - **Bundled ACP adapters.**
   Built-in Claude Code and Codex launch `out/adapters/<name>/index.mjs`, wrapping the local authenticated CLI in isolation from user-level agent config.
-  Codex still reuses only the top-level `model` from `$CODEX_HOME/config.toml` (or `~/.codex/config.toml`) so `--ignore-user-config` does not force an unsupported default.
+  Codex still reuses only the top-level `model` and `cli_auth_credentials_store` from `$CODEX_HOME/config.toml` (or `~/.codex/config.toml`), so `--ignore-user-config` neither forces an unsupported model nor drops a keyring or file credential store.
 - **Terminal failure semantics.**
   CLI, authentication, rate-limit, and provider failures reject through ACP with typed, bounded messages; raw provider payloads are never streamed or logged as user-facing errors.
   Baby Menu also treats a completed ACP refusal as a failed editing turn, records failed diagnostics and telemetry, and strips nested transport error wrappers before displaying the safe message.

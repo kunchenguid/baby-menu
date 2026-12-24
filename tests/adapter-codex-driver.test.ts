@@ -131,6 +131,50 @@ describe("CodexDriver (against a fake codex CLI)", () => {
     }
   });
 
+  it.each(["keyring", "file"])(
+    "re-injects a %s credential store on both first and resume turns",
+    async (store) => {
+      // Regression (#122): --ignore-user-config also drops
+      // cli_auth_credentials_store, so a keyring or file login sent no auth
+      // header and every turn failed with a 401. The driver must restore the
+      // configured store as a -c override on every turn.
+      const dir = await mkdtemp(join(tmpdir(), "codex-args-"));
+      const argsFile = join(dir, "args.json");
+      process.env.FAKE_CODEX_ARGS_FILE = argsFile;
+      try {
+        driver = new CodexDriver({ command: FAKE, credentialsStore: store });
+        await driver.start(tmpdir());
+        const s = new AbortController().signal;
+        const override = `cli_auth_credentials_store="${store}"`;
+        await driver.prompt("first", () => {}, s);
+        const firstArgs = JSON.parse(await readFile(argsFile, "utf8")) as string[];
+        expect(firstArgs[firstArgs.indexOf(override) - 1]).toBe("-c");
+
+        await driver.prompt("second", () => {}, s);
+        const resumeArgs = JSON.parse(await readFile(argsFile, "utf8")) as string[];
+        expect(resumeArgs.slice(0, 2)).toEqual(["exec", "resume"]);
+        expect(resumeArgs[resumeArgs.indexOf(override) - 1]).toBe("-c");
+      } finally {
+        delete process.env.FAKE_CODEX_ARGS_FILE;
+      }
+    },
+  );
+
+  it("omits the credential store override when none is configured", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "codex-args-"));
+    const argsFile = join(dir, "args.json");
+    process.env.FAKE_CODEX_ARGS_FILE = argsFile;
+    try {
+      const d = makeDriver();
+      await d.start(tmpdir());
+      await d.prompt("first", () => {}, new AbortController().signal);
+      const args = JSON.parse(await readFile(argsFile, "utf8")) as string[];
+      expect(args.some((a) => a.startsWith("cli_auth_credentials_store"))).toBe(false);
+    } finally {
+      delete process.env.FAKE_CODEX_ARGS_FILE;
+    }
+  });
+
   it("rejects a nonzero CLI exit with a typed sanitized error", async () => {
     const d = makeDriver();
     await d.start(tmpdir());
@@ -149,6 +193,18 @@ describe("CodexDriver (against a fake codex CLI)", () => {
     await d.start(tmpdir());
 
     await expect(d.prompt("PROVIDER_AUTH_ERROR", () => {}, new AbortController().signal)).rejects.toMatchObject({
+      name: "AdapterTurnError",
+      code: "AUTHENTICATION_FAILED",
+      message: "Codex is not authenticated. Run `codex login` and try again.",
+    });
+  });
+
+  it("keeps the codex login guidance when turn.failed nests the 401 under error.message", async () => {
+    // Real codex ends a failed turn with {"type":"turn.failed","error":{"message":...}}.
+    const d = makeDriver();
+    await d.start(tmpdir());
+
+    await expect(d.prompt("PROVIDER_AUTH_ERROR_NESTED", () => {}, new AbortController().signal)).rejects.toMatchObject({
       name: "AdapterTurnError",
       code: "AUTHENTICATION_FAILED",
       message: "Codex is not authenticated. Run `codex login` and try again.",

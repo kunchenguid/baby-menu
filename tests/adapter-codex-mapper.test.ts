@@ -106,6 +106,17 @@ describe("mapCodexEvent (codex exec --json)", () => {
     expect(result.terminalError?.message).not.toContain("sk-private-fixture");
   });
 
+  it("classifies an authentication failure nested under turn.failed error.message", () => {
+    const result = mapCodexEvent({
+      type: "turn.failed",
+      error: { message: "401 Unauthorized: Missing bearer or basic authentication in header" },
+    });
+    expect(result.terminalError).toMatchObject({
+      code: "AUTHENTICATION_FAILED",
+      message: "Codex is not authenticated. Run `codex login` and try again.",
+    });
+  });
+
   describe("against real recorded fixtures", () => {
     it("hello turn emits one assistant chunk and ends end_turn", () => {
       const { updates, stopReason } = runFixture("exec-01-hello.jsonl");

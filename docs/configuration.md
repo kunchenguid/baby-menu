@@ -26,9 +26,11 @@ If a send fails, the popover shows bounded, actionable guidance instead of raw p
 For built-in agents, authentication failures prompt you to run `codex login` or launch `claude` and complete sign-in before trying again.
 If the failed turn edited files before stopping, Baby Menu keeps those partial changes available for Keep or Undo; a failed turn with no file changes closes cleanly.
 
-### Codex model exception
+### Codex config exceptions
 
-The Codex adapter reads only the top-level `model` from `$CODEX_HOME/config.toml` or `~/.codex/config.toml` and passes it as `--model`, because it otherwise runs Codex with `--ignore-user-config`.
+The Codex adapter runs Codex with `--ignore-user-config`, so it reads back only two top-level settings from `$CODEX_HOME/config.toml` or `~/.codex/config.toml`.
+It passes `model` as `--model`, and `cli_auth_credentials_store` (for example `keyring` or `file`) unchanged as a `-c` override so a CLI login stored there still authenticates turns.
+When either setting is absent, the adapter leaves it to Codex's own default.
 
 ## Custom ACP agents
 
@@ -92,7 +94,7 @@ Set `BABY_MENU_TELEMETRY=0` in the launch environment to opt out.
 | `BABY_MENU_AGENT=<name>`          | Overrides agent auto-detection when no saved Settings choice exists                                                                                                                                               |
 | `BABY_MENU_AGENT_TIMEOUT_MS=<ms>` | Overrides the embedded-agent request timeout                                                                                                                                                                      |
 | `BABY_MENU_EXTENSIONS_DIR=<dir>`  | Overrides the active extension workspace in source/dev runs. Dev Tailwind scans only `extensions/` and `extensions-dev/`, so overrides outside those paths need matching `@source` coverage for widget utilities. |
-| `CODEX_HOME=<dir>`                | When Codex is the selected built-in agent, points the adapter at `<dir>/config.toml` for the top-level `model`; other Codex user config is still ignored.                                                         |
+| `CODEX_HOME=<dir>`                | When Codex is the selected built-in agent, points the adapter at `<dir>/config.toml` for the settings in [Codex config exceptions](#codex-config-exceptions); other Codex user config is still ignored.           |
 | `BABY_MENU_TELEMETRY=0`           | Disables packaged-release telemetry; `false` and `off` are also accepted                                                                                                                                          |
 | `BABY_MENU_UMAMI_HOST=<url>`      | Overrides the self-hosted Umami endpoint used by telemetry. Source/dev/test builds are no-op unless a website id is also configured.                                                                               |
 | `BABY_MENU_UMAMI_WEBSITE_ID=<id>` | Overrides or supplies the Umami website id used by telemetry. The release workflow reads this from the GitHub Actions `vars.*` context, not a secret.                                                             |
