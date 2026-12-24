@@ -32,6 +32,13 @@ The Codex adapter runs Codex with `--ignore-user-config`, so it reads back only 
 It passes `model` as `--model`, and `cli_auth_credentials_store` (for example `keyring` or `file`) unchanged as a `-c` override so a CLI login stored there still authenticates turns.
 When either setting is absent, the adapter leaves it to Codex's own default.
 
+## Appearance
+
+In Settings, turn on **translucent window** for a frosted-glass popover on macOS. It is off by default; the page stays opaque while glass is off.
+When glass is active, use the **window transparency** slider to adjust how much shows through. Both choices persist across launches and repaint the live window without replacing it or resetting the conversation.
+
+macOS **Reduce Transparency** takes precedence over the saved glass preference, including when it changes while the popover is open. Glass also stays off on other platforms. Settings explains why glass is blocked and hides the slider until glass can take effect.
+
 ## Custom ACP agents
 
 Add agents from Settings (id, optional label, ACP launch command) or by editing `agents.json` directly.

@@ -40,6 +40,8 @@ function installBabyMenuApi(widgets: BabyMenuApi["widgets"]) {
     settings: {
       get: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
       setOpenAtLogin: vi.fn(async (openAtLogin: boolean) => ({ openAtLogin, agentName: "claude", agents: [] })),
+      setTranslucentPopover: vi.fn(async (translucentPopover: boolean) => ({ openAtLogin: false, translucentPopover, agentName: "claude", agents: [] })),
+      setTranslucentPopoverTransparency: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
       setAgent: vi.fn(async (agentName: string) => ({ openAtLogin: false, agentName, agents: [] })),
       addAgent: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),
       updateAgent: vi.fn(async () => ({ openAtLogin: false, agentName: "claude", agents: [] })),

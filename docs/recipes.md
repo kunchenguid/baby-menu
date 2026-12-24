@@ -2,7 +2,7 @@
 
 Conventions for the bundled HTML recipes under `extensions/recipes/`.
 Recipes are HTML so the embedded agent can read them from its workspace and use embedded interactive demos; `src/main/recipe-loader.ts` discovers `*.html`, sorts them, and takes the title from `<title>` or the first `<h1>`.
-Each recipe owns its provider-specific acquisition and refresh contract.
+Each recipe owns its feature's implementation contract, including data acquisition and refresh where applicable.
 
 ## Rules
 
@@ -12,7 +12,7 @@ Each recipe owns its provider-specific acquisition and refresh contract.
 - A recipe should let an agent implement the feature from the recipe plus this repo alone.
 - Each recipe should include a clear capability statement, expected user-facing behavior, recommended data-source order, implementation contract, error handling, security constraints, interactive demo, and acceptance criteria.
 - For privileged work, explicitly say that filesystem, shell, network, credential, and token access belongs in extension-owned server actions behind `window.babyMenu.capabilities.invoke`.
-- For durable local data, explicitly say whether the widget should read directly from `window.babyMenu.db`, whether a server action should use `context.db`, or whether a background task should persist data for later widget reads.
+- For durable local data, explicitly say whether the renderer should read directly from `window.babyMenu.db`, whether a server action should use `context.db`, or whether a background task should persist data for later renderer reads.
 - For ongoing work, explicitly distinguish visible-widget refresh from background tasks and require the slowest acceptable interval.
 - Renderer widgets and settings sections should receive normalized data over `window.babyMenu` and should not add new preload methods for each capability.
 - If a real data source may be unavailable, require an explicit unavailable or sign-in-required result rather than a mock fallback; recipes should use real data only and must not fabricate or silently substitute mock data. Only specify labeled sample data when the user explicitly asks for examples.

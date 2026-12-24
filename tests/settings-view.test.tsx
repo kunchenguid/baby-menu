@@ -62,6 +62,14 @@ function installBabyMenuApi(settings?: Partial<BabyMenuSettings>): BabyMenuApi {
         };
         return current;
       }),
+      setTranslucentPopover: vi.fn(async (translucentPopover: boolean) => {
+        current = { ...current, translucentPopover };
+        return current;
+      }),
+      setTranslucentPopoverTransparency: vi.fn(async (translucentPopoverTransparency: number) => {
+        current = { ...current, translucentPopoverTransparency };
+        return current;
+      }),
       removeAgent: vi.fn(async (name: string) => {
         current = { ...current, agents: current.agents.filter((agent) => agent.name !== name) };
         return current;
@@ -83,6 +91,156 @@ afterEach(() => {
 });
 
 describe("settings view", () => {
+  it("offers the translucent window switch off by default and reports the choice to the host", async () => {
+    const api = installBabyMenuApi();
+    render(<SettingsView sections={[]} />);
+
+    const toggle = await screen.findByRole("switch", { name: "translucent window" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.settings.setTranslucentPopover).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("lets the user choose how transparent the glass is, and applies it at once", async () => {
+    const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverTransparency: 68 });
+    render(<SettingsView sections={[]} />);
+
+    const slider = await screen.findByRole("slider", { name: "window transparency" });
+    expect((slider as HTMLInputElement).value).toBe("68");
+    fireEvent.change(slider, { target: { value: "40" } });
+
+    await waitFor(() => expect(api.settings.setTranslucentPopoverTransparency).toHaveBeenCalledWith(40));
+    // Tint is the opaque share: 100 minus the chosen transparency.
+    expect(document.documentElement.style.getPropertyValue("--glass-tint")).toBe("60%");
+  });
+
+  it("restores the last saved transparency and tells the user when saving fails", async () => {
+    const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverTransparency: 68 });
+    vi.mocked(api.settings.setTranslucentPopoverTransparency).mockRejectedValueOnce(new Error("EROFS"));
+    render(<SettingsView sections={[]} />);
+
+    const slider = (await screen.findByRole("slider", { name: "window transparency" })) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: "40" } });
+
+    expect(await screen.findByText(/Could not save the transparency/)).toBeTruthy();
+    expect(slider.value).toBe("68");
+    expect(document.documentElement.style.getPropertyValue("--glass-tint")).toBe("32%");
+  });
+
+  it("hides the transparency slider while glass is off", async () => {
+    installBabyMenuApi();
+    render(<SettingsView sections={[]} />);
+    await screen.findByRole("switch", { name: "translucent window" });
+    expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
+  });
+
+  it("refreshes the glass note and slider when Reduce Transparency changes while Settings is open", async () => {
+    let onChange: (() => void) | undefined;
+    let reduced = false;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      get matches() {
+        return reduced;
+      },
+      addEventListener: (_type: string, listener: () => void) => {
+        onChange = listener;
+      },
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const api = installBabyMenuApi({ translucentPopover: true });
+      render(<SettingsView sections={[]} />);
+      expect(await screen.findByRole("slider", { name: "window transparency" })).toBeTruthy();
+
+      vi.mocked(api.settings.get).mockResolvedValue({
+        openAtLogin: false,
+        translucentPopover: true,
+        translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+        agentName: "claude",
+        agents: [],
+      });
+      reduced = true;
+      onChange?.();
+
+      expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+      expect(screen.queryByRole("slider", { name: "window transparency" })).toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it("re-reads the host after Reduce Transparency changes, so a lagging first read cannot leave the note stale", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let onChange: (() => void) | undefined;
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({
+      matches: false,
+      addEventListener: (_type: string, listener: () => void) => {
+        onChange = listener;
+      },
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const reason = "Reduce Transparency is on in macOS Accessibility settings.";
+      const api = installBabyMenuApi({ translucentPopover: true, translucentPopoverBlockedReason: reason });
+      render(<SettingsView sections={[]} />);
+      expect(await screen.findByText(reason)).toBeTruthy();
+
+      // First read after the change still carries the host's old reason; the host catches up later.
+      vi.mocked(api.settings.get)
+        .mockResolvedValueOnce({ openAtLogin: false, translucentPopover: true, translucentPopoverBlockedReason: reason, agentName: "claude", agents: [] })
+        .mockResolvedValue({ openAtLogin: false, translucentPopover: true, agentName: "claude", agents: [] });
+      onChange?.();
+      await vi.advanceTimersByTimeAsync(400);
+
+      await waitFor(() => expect(screen.queryByText(reason)).toBeNull());
+      expect(await screen.findByRole("slider", { name: "window transparency" })).toBeTruthy();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells the user why glass stays off when macOS Reduce Transparency is on", async () => {
+    installBabyMenuApi({
+      translucentPopover: true,
+      translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+    render(<SettingsView sections={[]} />);
+
+    expect(await screen.findByText("Reduce Transparency is on in macOS Accessibility settings.")).toBeTruthy();
+  });
+
+  it("repaints the open popover as soon as the switch is flipped, with no reload", async () => {
+    installBabyMenuApi();
+    document.documentElement.removeAttribute("data-translucent");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "open settings" }));
+
+    fireEvent.click(await screen.findByRole("switch", { name: "translucent window" }));
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(true));
+    fireEvent.click(screen.getByRole("switch", { name: "translucent window" }));
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(false));
+  });
+
+  it("turns the shell translucent only when the host created a glass window", async () => {
+    installBabyMenuApi({ translucentPopover: true });
+    render(<App />);
+    await waitFor(() => expect(document.documentElement.hasAttribute("data-translucent")).toBe(true));
+    cleanup();
+    document.documentElement.removeAttribute("data-translucent");
+
+    installBabyMenuApi({
+      translucentPopover: true,
+      translucentPopoverBlockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+    render(<App />);
+    await waitFor(() => expect(window.babyMenu?.settings.get).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(document.documentElement.hasAttribute("data-translucent")).toBe(false);
+  });
+
   it("opens settings from the header gear, toggles open-at-login, and returns to the menu", async () => {
     const api = installBabyMenuApi();
     render(<App />);
