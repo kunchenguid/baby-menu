@@ -6,10 +6,12 @@ import {
   MIN_POPOVER_WIDTH,
   RENDERER_RELOAD_LIMIT,
   RENDERER_RELOAD_WINDOW_MS,
+  applyPopoverGlass,
   calculatePopoverBounds,
   createPopoverOptions,
   createRendererReloadBudget,
   loadPopoverRenderer,
+  resolvePopoverTranslucency,
   responsivePopoverSize,
 } from "../src/main/popover";
 
@@ -141,6 +143,31 @@ describe("createPopoverOptions", () => {
     expect(createPopoverOptions("/app/preload.cjs").hiddenInMissionControl).toBe(true);
   });
 
+  it("has no vibrancy by default", () => {
+    expect(createPopoverOptions("/app/preload.cjs", false, "darwin").vibrancy).toBeUndefined();
+  });
+
+  it("starts transparent with an active effect state on macOS, so glass can be switched on live", () => {
+    // setVibrancy alone cannot make a window created opaque see-through, and the
+    // effect state can only be chosen at creation.
+    expect(createPopoverOptions("/app/preload.cjs", false, "darwin")).toMatchObject({
+      transparent: true,
+      backgroundColor: "#00000000",
+      visualEffectState: "active",
+    });
+  });
+
+  it("keeps the window opaque off macOS, where there is no vibrancy", () => {
+    const options = createPopoverOptions("/app/preload.cjs", false, "linux");
+
+    expect(options.transparent).toBeUndefined();
+    expect(options.backgroundColor).toBe("#0B0B0C");
+  });
+
+  it("adds popover vibrancy at creation when glass was already on", () => {
+    expect(createPopoverOptions("/app/preload.cjs", true, "darwin").vibrancy).toBe("popover");
+  });
+
   it("keeps the renderer isolated behind the preload bridge", () => {
     expect(createPopoverOptions("/app/preload.cjs").webPreferences).toEqual({
       preload: "/app/preload.cjs",
@@ -165,5 +192,44 @@ describe("createRendererReloadBudget", () => {
 
     now += 1;
     expect(budget.tryConsume()).toBe(true);
+  });
+});
+
+describe("resolvePopoverTranslucency", () => {
+  it("is off unless the user asked for glass", () => {
+    expect(resolvePopoverTranslucency(false, "darwin", false)).toEqual({ active: false });
+  });
+
+  it("is on for a request on macOS with Reduce Transparency off", () => {
+    expect(resolvePopoverTranslucency(true, "darwin", false)).toEqual({ active: true });
+  });
+
+  it("falls back to opaque, with a reason, under macOS Reduce Transparency", () => {
+    expect(resolvePopoverTranslucency(true, "darwin", true)).toEqual({
+      active: false,
+      blockedReason: "Reduce Transparency is on in macOS Accessibility settings.",
+    });
+  });
+
+  it("is unavailable off macOS, where vibrancy does not exist", () => {
+    expect(resolvePopoverTranslucency(true, "linux", false).active).toBe(false);
+  });
+});
+
+describe("applyPopoverGlass", () => {
+  it("turns popover vibrancy on for a live window", () => {
+    const window = { setVibrancy: vi.fn() };
+
+    applyPopoverGlass(window, true);
+
+    expect(window.setVibrancy).toHaveBeenCalledWith("popover");
+  });
+
+  it("turns vibrancy off again", () => {
+    const window = { setVibrancy: vi.fn() };
+
+    applyPopoverGlass(window, false);
+
+    expect(window.setVibrancy).toHaveBeenCalledWith(null);
   });
 });

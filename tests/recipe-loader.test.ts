@@ -17,6 +17,7 @@ describe("loadRecipes", () => {
       "copilot-quota",
       "cursor-quota",
       "grok-quota",
+      "sections-layout",
     ]);
     expect(recipes.every((recipe) => recipe.title.length > 0)).toBe(true);
   });

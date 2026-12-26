@@ -56,6 +56,7 @@ Common recipes live in `recipes/*.html` inside this extension workspace.
 Bundled quota recipes currently cover Claude Code, Codex, Cursor, GitHub Copilot, and Grok.
 Cursor, GitHub Copilot, and Grok quota recipes avoid `quota-axi` or similar helper CLIs; follow each recipe as the authoritative provider-owned state, API, and credential-refresh contract.
 Read the matching recipe before implementing a widget that's relevant.
+The `sections-layout` recipe is not a widget: apply it only when the user asks for tiles or collapsible sections, by writing a root `layout.tsx` (and optional per-widget `summary.ts`) from it.
 Recipes are self-contained specs for the embedded agent and should be treated as technical reference.
 
 The `hello-world` extension is only the starter state for a fresh Baby Menu install.

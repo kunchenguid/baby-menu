@@ -44,12 +44,14 @@ Click the tray icon, then ask for a widget in the composer such as:
 add a CPU usage widget that shows current load in %
 ```
 
+For frosted tiles with collapsible panels, ask the agent to apply the [sections-layout recipe](extensions/recipes/sections-layout.html).
+
 Baby Menu writes changes under `~/.baby-menu/extensions`, mounts updated widgets or layouts live, and shows a Keep / Undo bar only when files actually changed.
 The bar labels the real diff (`Added the cpu extension`, `Updated the layout`) so you can keep or throw away each turn.
 
 Open the popover header to reload the layout, reach Settings (an overlay that preserves your menu state), quit, or install an update.
 Reloading the layout remounts the widget canvas and root layout while preserving the agent conversation and Settings state.
-Settings lets you toggle launch-at-login, pick the embedded agent, and manage custom ACP agents.
+Use Settings for [appearance preferences](docs/configuration.md#appearance), launch-at-login, embedded agent selection, and custom ACP agent management.
 
 ## Install Details
 
@@ -100,7 +102,7 @@ For agent selection, custom ACP agents, telemetry, and environment flags, see [d
 ```
 
 - **Three processes, one bridge** - the renderer never touches git, the agent, or the filesystem; everything goes through `window.babyMenu`.
-- **Recipes are specs, not prompts** - HTML files under `extensions/recipes/` describe a widget's capability and data sources; the agent reads the matching recipe before implementing.
+- **Recipes are specs, not prompts** - HTML files under `extensions/recipes/` describe how to build widgets or layouts; see [Recipe Authoring](docs/recipes.md) for conventions.
   For live or system data, recipe guidance requires the agent to inspect the real source before parsing it and verify the finished widget against that same data before reporting done.
   The bundled quota recipes cover Claude Code, Codex, Cursor, GitHub Copilot, and Grok.
   Cursor, GitHub Copilot, and Grok quota recipes avoid separate quota helpers such as `quota-axi`; each recipe is authoritative for its provider-owned state, API, and credential-refresh contract.

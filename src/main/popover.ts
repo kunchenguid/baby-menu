@@ -22,6 +22,9 @@ export const MIN_POPOVER_WIDTH = 320;
 
 const EDGE_PADDING = 8;
 
+// The renderer's opaque stage colour (--bg-stage).
+const OPAQUE_POPOVER_BACKGROUND = "#0B0B0C";
+
 // Automatic reloads allowed per rolling window after the popover renderer dies.
 // The cap keeps a renderer that dies on every load from spinning; past it,
 // recovery waits for the next popover open.
@@ -89,6 +92,37 @@ export function responsivePopoverSize(content: Size, workArea?: Rectangle): Size
   };
 }
 
+export type PopoverTranslucency = {
+  /** The window is actually drawn as glass. */
+  active: boolean;
+  /** Why a requested glass window stays opaque; absent unless the user asked for glass. */
+  blockedReason?: string;
+};
+
+// Glass needs macOS vibrancy, and it yields to the system's Reduce Transparency
+// accessibility setting: the user's request never overrides that.
+export function resolvePopoverTranslucency(
+  requested: boolean,
+  platform: NodeJS.Platform,
+  prefersReducedTransparency: boolean,
+): PopoverTranslucency {
+  if (!requested) return { active: false };
+  if (platform !== "darwin") return { active: false, blockedReason: "Translucent window is only available on macOS." };
+  if (prefersReducedTransparency) {
+    return { active: false, blockedReason: "Reduce Transparency is on in macOS Accessibility settings." };
+  }
+  return { active: true };
+}
+
+// Repaints a live popover window as glass or opaque, so changing the setting or
+// Reduce Transparency never replaces the window and loses an unsent prompt or a
+// running agent turn. On macOS the window is always transparent (see
+// createPopoverOptions); setVibrancy alone does not make an opaque window
+// see-through.
+export function applyPopoverGlass(window: Pick<BrowserWindow, "setVibrancy">, active: boolean): void {
+  window.setVibrancy(active ? "popover" : null);
+}
+
 // On macOS the popover is a non-activating panel. A panel joins every Space,
 // including another app's full-screen Space, and becomes the key window without
 // activating the app. That lets baby-menu stay an accessory (dock-less) app while
@@ -101,8 +135,22 @@ export function responsivePopoverSize(content: Size, workArea?: Rectangle): Size
 // panel from Spaces when a full-screen Space is torn down, and only a transient
 // window is put back on the active Space when it is shown again. Without that the
 // popover reports itself visible and focused while it is on no Space the user sees.
-export function createPopoverOptions(preloadPath: string): BrowserWindowConstructorOptions {
+export function createPopoverOptions(
+  preloadPath: string,
+  translucent = false,
+  platform: NodeJS.Platform = process.platform,
+): BrowserWindowConstructorOptions {
   return {
+    // Transparency and visualEffectState are creation-only options, so on macOS
+    // the window always starts transparent with an "active" effect state (the
+    // panel never activates the app, and "followWindow" would render the blur
+    // flat). The renderer paints the opaque look itself, which lets
+    // applyPopoverGlass switch vibrancy on and off later without replacing the
+    // window and losing its page. Elsewhere the window stays opaque.
+    ...(platform === "darwin"
+      ? { transparent: true, backgroundColor: "#00000000", visualEffectState: "active" as const }
+      : { backgroundColor: OPAQUE_POPOVER_BACKGROUND }),
+    ...(translucent ? { vibrancy: "popover" as const } : {}),
     width: DEFAULT_POPOVER_SIZE.width,
     height: DEFAULT_POPOVER_SIZE.height,
     type: "panel",
