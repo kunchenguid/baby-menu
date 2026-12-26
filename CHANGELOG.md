@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.25](https://github.com/kunchenguid/baby-menu/compare/baby-menu-v0.1.24...baby-menu-v0.1.25) (2026-12-24)
+
+
+### Bug Fixes
+
+* **codex:** carry the CLI credential store across --ignore-user-config ([#134](https://github.com/kunchenguid/baby-menu/issues/134)) ([01b8b31](https://github.com/kunchenguid/baby-menu/commit/01b8b3155014f6f486405a73a31be0e76d738ca8))
+* **popover:** open the macOS popover as a non-activating panel on the active Space ([#125](https://github.com/kunchenguid/baby-menu/issues/125)) ([e3e0769](https://github.com/kunchenguid/baby-menu/commit/e3e07694a52536fdf2b32360362bfcb2fc4403c4))
+* **popover:** recover the popover when its renderer process dies ([#118](https://github.com/kunchenguid/baby-menu/issues/118)) ([e7804b1](https://github.com/kunchenguid/baby-menu/commit/e7804b165af25e407a6635c30358a2e41cfe72cd))
+
 ## [0.1.24](https://github.com/kunchenguid/baby-menu/compare/baby-menu-v0.1.23...baby-menu-v0.1.24) (2026-07-25)
 
 
