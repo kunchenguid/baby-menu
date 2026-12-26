@@ -46,6 +46,8 @@ add a CPU usage widget that shows current load in %
 
 Baby Menu writes changes under `~/.baby-menu/extensions`, mounts updated widgets or layouts live, and shows a Keep / Undo bar only when files actually changed.
 The bar labels the real diff (`Added the cpu extension`, `Updated the layout`) so you can keep or throw away each turn.
+Another ask is refused while a change awaits Keep or Undo, but its text stays in the composer.
+Choose Keep or Undo, then send the ask again.
 
 Open the popover header to reload the layout, reach Settings (an overlay that preserves your menu state), quit, or install an update.
 Reloading the layout remounts the widget canvas and root layout while preserving the agent conversation and Settings state.

@@ -18,7 +18,7 @@ export function AgentChat() {
   );
 }
 
-function Composer({ onSend }: { onSend: (prompt: string) => void | Promise<void> }) {
+function Composer({ onSend }: { onSend: (prompt: string) => boolean }) {
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -40,8 +40,7 @@ function Composer({ onSend }: { onSend: (prompt: string) => void | Promise<void>
     const text = draft.trim();
     if (!text) return;
 
-    setDraft("");
-    void onSend(text);
+    if (onSend(text)) setDraft("");
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
