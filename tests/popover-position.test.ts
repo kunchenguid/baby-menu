@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_POPOVER_SIZE,
@@ -139,6 +141,14 @@ describe("createPopoverOptions", () => {
     // click later "opens" the popover on no visible Space. A transient window (hidden
     // in Mission Control) is placed on the active Space each time it is ordered in.
     expect(createPopoverOptions("/app/preload.cjs").hiddenInMissionControl).toBe(true);
+  });
+
+  it("backs the window with the stage color so a missing renderer never shows as white", async () => {
+    const tokens = await readFile(resolve(import.meta.dirname, "../src/renderer/colors_and_type.css"), "utf8");
+    const stage = tokens.match(/--bg-stage:\s*(#[0-9a-fA-F]{6})/)?.[1];
+
+    expect(stage).toBeTruthy();
+    expect(createPopoverOptions("/app/preload.cjs").backgroundColor).toBe(stage);
   });
 
   it("keeps the renderer isolated behind the preload bridge", () => {

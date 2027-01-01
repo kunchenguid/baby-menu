@@ -22,6 +22,10 @@ export const MIN_POPOVER_WIDTH = 320;
 
 const EDGE_PADDING = 8;
 
+// The renderer's --bg-stage. Chromium paints an unset window background white, so
+// this is what shows while a renderer loads, reloads, or is gone.
+export const POPOVER_BACKGROUND_COLOR = "#0B0B0C";
+
 // Automatic reloads allowed per rolling window after the popover renderer dies.
 // The cap keeps a renderer that dies on every load from spinning; past it,
 // recovery waits for the next popover open.
@@ -113,6 +117,7 @@ export function createPopoverOptions(preloadPath: string): BrowserWindowConstruc
     resizable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
+    backgroundColor: POPOVER_BACKGROUND_COLOR,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,

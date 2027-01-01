@@ -33,6 +33,12 @@ html {
   cursor: default;
 }
 
+/* The UI is dark only: without this Chromium draws white native scrollbars and
+   form controls inside extension-owned scroll areas. */
+:root {
+  color-scheme: dark;
+}
+
 input,
 textarea,
 [contenteditable="true"] {

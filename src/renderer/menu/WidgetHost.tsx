@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BabyMenuLayout, BabyMenuLayoutWidget, RefreshableBabyMenuWidget } from "../../shared/contracts";
 import { helloWorldWidget } from "../../../extensions/hello-world/widget";
 import {
@@ -7,6 +7,7 @@ import {
   loadExtensionModules,
   type RuntimeModuleImporter,
 } from "../extension-modules";
+import { RenderBoundary, RenderFailure, RenderSlot } from "../RenderBoundary";
 import { useViewRefresh } from "./useViewRefresh";
 
 export type RuntimeWidgetImporter = RuntimeModuleImporter;
@@ -23,7 +24,17 @@ function WidgetCard({ widget }: { widget: RefreshableBabyMenuWidget }) {
   });
 
   // No host-drawn title: the extension owns its entire area.
-  return <article className="widget">{widget.render()}</article>;
+  return (
+    <article className="widget">
+      <RenderBoundary
+        name={`widget "${widget.id}"`}
+        resetKey={widget}
+        fallback={(error, retry) => <RenderFailure title={widget.title} error={error} retry={retry} />}
+      >
+        <RenderSlot render={() => widget.render()} />
+      </RenderBoundary>
+    </article>
+  );
 }
 
 // The built-in layout: the historical stacked column, used whenever the
@@ -37,28 +48,6 @@ function WidgetColumn({ widgets }: { widgets: RefreshableBabyMenuWidget[] }) {
       ))}
     </div>
   );
-}
-
-// Resets to the built-in column if the agent-authored layout throws while
-// rendering, so a broken layout never blanks the popover. Clears the error when
-// the layout module changes (e.g. the agent fixes it) so it can recover live.
-class LayoutBoundary extends Component<
-  { layout: BabyMenuLayout; fallback: ReactNode; children: ReactNode },
-  { hasError: boolean }
-> {
-  state = { hasError: false };
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidUpdate(prev: { layout: BabyMenuLayout }) {
-    if (prev.layout !== this.props.layout && this.state.hasError) this.setState({ hasError: false });
-  }
-
-  render() {
-    return this.state.hasError ? this.props.fallback : this.props.children;
-  }
 }
 
 function WidgetCanvas({ layout, widgets }: { layout: BabyMenuLayout | null; widgets: RefreshableBabyMenuWidget[] }) {
@@ -80,9 +69,11 @@ function WidgetCanvas({ layout, widgets }: { layout: BabyMenuLayout | null; widg
   const Layout = layout;
   return (
     <div className="widget-canvas" data-bm-canvas>
-      <LayoutBoundary layout={layout} fallback={<WidgetColumn widgets={widgets} />}>
+      {/* A broken layout falls back to the built-in column, and is retried when
+          the layout module changes (e.g. the agent fixes it). */}
+      <RenderBoundary name="layout.tsx" resetKey={layout} fallback={() => <WidgetColumn widgets={widgets} />}>
         <Layout widgets={meta} renderWidget={renderWidget} />
-      </LayoutBoundary>
+      </RenderBoundary>
     </div>
   );
 }
