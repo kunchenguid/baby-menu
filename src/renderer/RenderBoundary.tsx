@@ -47,10 +47,18 @@ function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)) || "Unknown error";
 }
 
-export function RenderFailure({ title, error, retry }: { title: string; error: unknown; retry: () => void }) {
+type RenderFailureProps = {
+  title: string;
+  /** Set when the host already draws the title above this surface. */
+  hideTitle?: boolean;
+  error: unknown;
+  retry: () => void;
+};
+
+export function RenderFailure({ title, hideTitle = false, error, retry }: RenderFailureProps) {
   return (
     <div role="alert" className="flex min-w-0 max-w-80 flex-col items-start gap-2 [overflow-wrap:anywhere]">
-      <span className="text-xxs uppercase tracking-caps text-ink-label">{title}</span>
+      {hideTitle ? null : <span className="text-xxs uppercase tracking-caps text-ink-label">{title}</span>}
       <span className="text-sm text-signal-danger">could not be displayed</span>
       <span className="text-xs text-ink-soft">{errorMessage(error)}</span>
       <Button size="sm" aria-label={`retry ${title}`} onClick={retry}>

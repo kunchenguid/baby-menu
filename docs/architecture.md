@@ -35,7 +35,8 @@ Widgets conform to `BabyMenuWidget` / `RefreshableBabyMenuWidget`; `WidgetHost` 
 A root `layout.tsx` default-exports a `BabyMenuLayout`, receives active widget metadata plus `renderWidget(id)`, and owns the canvas arrangement; the popover adapts to the canvas width plus chrome and the rendered height.
 If the popover renderer process dies, `app.ts` reloads it on `render-process-gone` (deferred out of the event, capped by `createRendererReloadBudget` in `src/main/popover.ts`), and the next tray click reloads a renderer the cap gave up on, so the popover never stays a blank window.
 A window whose first load fails is destroyed, so the next tray click builds a fresh one, and `createPopoverOptions` gives the window the stage background so a loading or missing renderer never shows as white.
-Every surface that renders extension code (each widget, `layout.tsx`, each settings section) sits behind a `RenderBoundary` (`src/renderer/RenderBoundary.tsx`): a throw is contained to that surface and clears by itself when the module is hot-reloaded.
+Every surface that renders extension code (each widget, `layout.tsx`, each settings section) sits behind a `RenderBoundary` (`src/renderer/RenderBoundary.tsx`): a throw is contained to that surface and clears once the host loads a changed module.
+Widgets and `layout.tsx` are polled, so a fix shows by itself; settings sections are not, so a fix shows when settings or the popover is reopened.
 A failed widget or settings section shows its error with a retry, while a throwing `layout.tsx` falls back to the built-in column and logs the error.
 The same boundary wraps the whole app as a last resort.
 On macOS the popover is a non-activating `panel` window (`createPopoverOptions`), so it opens on the current Space, including another app's full-screen Space, and becomes the key window (which Chromium needs for cursor tracking) while the app stays a dock-less accessory app.

@@ -254,7 +254,7 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
             <RenderBoundary
               name={`settings section "${section.extensionId}"`}
               resetKey={section}
-              fallback={(error, retry) => <RenderFailure title={section.title} error={error} retry={retry} />}
+              fallback={(error, retry) => <RenderFailure title={section.title} hideTitle error={error} retry={retry} />}
             >
               <RenderSlot render={() => section.render()} />
             </RenderBoundary>
