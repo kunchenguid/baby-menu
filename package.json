@@ -57,7 +57,7 @@
     "@vitejs/plugin-react": "6.0.2",
     "acp-mock": "1.1.0",
     "electron": "42.2.0",
-    "electron-builder": "26.8.2",
+    "electron-builder": "26.18.0",
     "electron-vite": "5.0.0",
     "esbuild": "0.28.0",
     "jsdom": "29.1.1",
