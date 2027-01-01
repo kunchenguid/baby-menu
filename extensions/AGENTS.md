@@ -105,6 +105,7 @@ Rules:
 - The host no longer draws a title above each widget; the widget owns its entire area. If you want a heading, render it inside the widget or the layout.
 - Place every widget you want visible. Any widget you do not render simply will not appear.
 - If the layout fails to compile in packaged mode or throws while rendering, the host falls back to the built-in column so the popover never blanks. Packaged compile failures are logged by the host.
+- If a widget or settings section throws while rendering, the host shows the error and a retry in that surface only; the rest of the popover keeps working. The next working edit clears it.
 
 Editing `layout.tsx` hot-reloads like a widget.
 The app header also has a reload-layout control that remounts the menu surface, re-runs widget and layout discovery, and resets widget React state without restarting Baby Menu or clearing the agent conversation.

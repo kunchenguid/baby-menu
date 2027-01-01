@@ -16,6 +16,7 @@ import {
 } from "../../ui";
 import type { BabyMenuAgentOption, BabyMenuSettings, BabyMenuSettingsSection } from "../../shared/contracts";
 import { importRuntimeModule, type RuntimeModuleImporter } from "../extension-modules";
+import { RenderBoundary, RenderFailure, RenderSlot } from "../RenderBoundary";
 import { loadRuntimeSettingsSections } from "./settings-sections";
 
 type SettingsViewProps = {
@@ -249,7 +250,15 @@ export function SettingsView({ sections, runtimeImporter }: SettingsViewProps = 
       {visibleSections.map((section) => (
         <section key={section.extensionId} className="flex flex-col gap-3">
           <span className="text-xxs uppercase tracking-caps text-ink-label">{section.title}</span>
-          <div>{section.render()}</div>
+          <div>
+            <RenderBoundary
+              name={`settings section "${section.extensionId}"`}
+              resetKey={section}
+              fallback={(error, retry) => <RenderFailure title={section.title} error={error} retry={retry} />}
+            >
+              <RenderSlot render={() => section.render()} />
+            </RenderBoundary>
+          </div>
         </section>
       ))}
     </div>

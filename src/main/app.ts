@@ -83,14 +83,22 @@ async function createPopoverWindow(): Promise<BrowserWindow> {
     });
   });
 
-  await loadPopoverRenderer(
-    popoverWindow,
-    process.env.ELECTRON_RENDERER_URL,
-    join(dirname, "../renderer/index.html"),
-    { isPackaged: app.isPackaged },
-  );
+  const window = popoverWindow;
+  try {
+    await loadPopoverRenderer(
+      window,
+      process.env.ELECTRON_RENDERER_URL,
+      join(dirname, "../renderer/index.html"),
+      { isPackaged: app.isPackaged },
+    );
+  } catch (error) {
+    // Keeping a window that never loaded would show it blank on every later click.
+    if (popoverWindow === window) popoverWindow = null;
+    if (!window.isDestroyed()) window.destroy();
+    throw error;
+  }
 
-  return popoverWindow;
+  return window;
 }
 
 async function togglePopover(trayBounds: Rectangle): Promise<void> {
@@ -302,7 +310,9 @@ export async function startBabyMenuApp(): Promise<void> {
   );
   activeTray = createBabyMenuTray(
     (bounds) => {
-      void togglePopover(bounds);
+      togglePopover(bounds).catch((error) => {
+        console.error("[baby-menu] failed to open the popover", error);
+      });
     },
     { iconPath: paths.trayIconPath },
   );
