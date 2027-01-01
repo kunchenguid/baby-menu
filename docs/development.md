@@ -69,7 +69,7 @@ These complement the user-facing flags in [configuration.md](configuration.md#en
 - The universal package must run on both Intel and Apple Silicon Macs, so packaged runtime native prebuilt dependencies must stay installed for `x64` and `arm64` and stay covered by `electron-builder.yml` `x64ArchFiles` when new native packages are added.
 - `esbuild` is build-time-only and must stay excluded from `electron-builder.yml`. It enters the production dependency graph only through `acpx -> tsx -> esbuild`, but Baby Menu imports the separately published `acpx/runtime` entry, which does not reference `tsx` or acpx's CLI chunk. The adapters are pre-bundled before packaging, while runtime extension compilation uses the shipped `typescript` dependency. `tests/acpx-runtime-dependencies.test.ts` locks the acpx entry-point boundary, and the packaged runtime E2E verifies a real ACP turn with neither `esbuild` nor `@esbuild` present in the app.
 - Automation and throwaway checkouts must not leave packaged bundles behind: a leftover `release/mac-universal/*.app` gets registered by LaunchServices and can hijack `open -a "Baby Menu"`, login items, and bundle-id launches. Delete the whole `release/` directory before finishing, never set a local bundle as a login item, and never install one into `/Applications` (the released app ships only through the Homebrew cask).
-- Keep `electron-builder` at `26.8.2` or newer so pnpm-deduped dependencies are included correctly in packaged builds.
+- Keep `electron-builder` at `26.16.1` or newer. Older versions either drop pnpm-deduped dependencies from packaged builds or cannot sign on macOS 26 runners; `tests/release-config.test.ts` records why.
 
 ## Hero video
 

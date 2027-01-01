@@ -114,15 +114,17 @@ describe("distribution config", () => {
     expect(packageJson.devDependencies?.["electron-builder"]).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("uses an electron-builder that handles pnpm deduped dependencies (>= 26.8.2)", () => {
-    // electron-builder <= 26.8.1 misparses pnpm's `pnpm list --json` output once pnpm
-    // (>= 10.29.3) emits "deduped" stubs: a package reached via multiple paths is read as
-    // having no dependencies, so its transitive deps are dropped from the asar. That shipped
-    // a broken 0.1.4 that crashed on launch with ERR_MODULE_NOT_FOUND for @jridgewell/resolve-uri.
-    // electron-builder #9618 (released in 26.8.2) fixes the collector. Never downgrade below it.
+  it("uses an electron-builder that can sign on current macOS runners (>= 26.16.1)", () => {
+    // Two release-breaking electron-builder bugs set this floor. Never downgrade below it.
+    // - <= 26.8.1 misparses pnpm's `pnpm list --json` output once pnpm (>= 10.29.3) emits
+    //   "deduped" stubs, which dropped transitive deps from the asar and shipped a broken
+    //   0.1.4 that crashed on launch with ERR_MODULE_NOT_FOUND (#9618).
+    // - Later versions through at least 26.15.7 pass the certificate password, not the
+    //   temporary keychain's own password, to `security set-key-partition-list`. The macOS 26
+    //   runner rejects that, so signing failed and 0.1.25 never left draft.
     const version = packageJson.devDependencies?.["electron-builder"] ?? "0.0.0";
     const [major, minor, patch] = version.split(".").map((part) => Number.parseInt(part, 10));
-    const atLeast = major > 26 || (major === 26 && (minor > 8 || (minor === 8 && patch >= 2)));
+    const atLeast = major > 26 || (major === 26 && (minor > 16 || (minor === 16 && patch >= 1)));
     expect(atLeast).toBe(true);
   });
 
