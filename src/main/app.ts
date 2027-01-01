@@ -308,17 +308,16 @@ export async function startBabyMenuApp(): Promise<void> {
     },
     { recipesDir: paths.recipesDir, database, layoutModules },
   );
-  activeTray = createBabyMenuTray(
-    (bounds) => {
-      togglePopover(bounds).catch((error) => {
-        console.error("[baby-menu] failed to open the popover", error);
-      });
-    },
-    { iconPath: paths.trayIconPath },
-  );
+  app.on("window-all-closed", () => undefined);
+
+  const openPopover = (bounds: Rectangle) =>
+    togglePopover(bounds).catch((error) => {
+      console.error("[baby-menu] failed to open the popover", error);
+    });
+  activeTray = createBabyMenuTray((bounds) => void openPopover(bounds), { iconPath: paths.trayIconPath });
 
   if (process.env.BABY_MENU_OPEN_POPOVER_ON_START === "1") {
-    await togglePopover(activeTray.getBounds());
+    await openPopover(activeTray.getBounds());
   }
 
   // Background tasks run on their own cadence in the main process, regardless of whether
@@ -339,7 +338,6 @@ export async function startBabyMenuApp(): Promise<void> {
   void backgroundTasks.start();
 
   app.on("activate", () => undefined);
-  app.on("window-all-closed", () => undefined);
   app.on("before-quit", () => {
     backgroundTasks.stop();
     database.close();

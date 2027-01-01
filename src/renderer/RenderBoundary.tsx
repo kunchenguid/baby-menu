@@ -49,10 +49,10 @@ function errorMessage(error: unknown): string {
 
 export function RenderFailure({ title, error, retry }: { title: string; error: unknown; retry: () => void }) {
   return (
-    <div role="alert" className="flex min-w-0 flex-col items-start gap-2">
+    <div role="alert" className="flex min-w-0 max-w-80 flex-col items-start gap-2 [overflow-wrap:anywhere]">
       <span className="text-xxs uppercase tracking-caps text-ink-label">{title}</span>
       <span className="text-sm text-signal-danger">could not be displayed</span>
-      <span className="max-w-full text-xs text-ink-soft [overflow-wrap:anywhere]">{errorMessage(error)}</span>
+      <span className="text-xs text-ink-soft">{errorMessage(error)}</span>
       <Button size="sm" aria-label={`retry ${title}`} onClick={retry}>
         retry
       </Button>

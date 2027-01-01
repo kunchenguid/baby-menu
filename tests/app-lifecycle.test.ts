@@ -471,6 +471,33 @@ describe("startBabyMenuApp", () => {
       consoleError.mockRestore();
     });
 
+    it("finishes startup and stays recoverable when the popover opened on start fails to load", async () => {
+      process.env.BABY_MENU_OPEN_POPOVER_ON_START = "1";
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { createBackgroundTaskScheduler } = await import("../src/main/background-task-scheduler");
+      const appModule = await import("../src/main/app");
+      browserWindowInstance.loadFile.mockRejectedValueOnce(new Error("ERR_FAILED"));
+      // Electron quits when the last window closes and nothing listens for window-all-closed.
+      let quitByDefault = false;
+      browserWindowInstance.destroy.mockImplementationOnce(() => {
+        quitByDefault = !electronApp.on.mock.calls.some(([event]) => event === "window-all-closed");
+      });
+
+      await expect(appModule.startBabyMenuApp()).resolves.toBeUndefined();
+
+      expect(browserWindowInstance.destroy).toHaveBeenCalledTimes(1);
+      expect(quitByDefault).toBe(false);
+      expect(consoleError).toHaveBeenCalledWith("[baby-menu] failed to open the popover", expect.any(Error));
+      const scheduler = (createBackgroundTaskScheduler as ReturnType<typeof vi.fn>).mock.results.at(-1)?.value;
+      expect(scheduler.start).toHaveBeenCalledTimes(1);
+      expect(electronApp.on).toHaveBeenCalledWith("before-quit", expect.any(Function));
+
+      createBabyMenuTray.mock.calls.at(-1)?.[0]({ x: 100, y: 10, width: 24, height: 24 });
+      await vi.waitFor(() => expect(browserWindowInstance.show).toHaveBeenCalledTimes(1));
+      expect(BrowserWindow).toHaveBeenCalledTimes(2);
+      consoleError.mockRestore();
+    });
+
     it("does not reload after a clean renderer exit such as app shutdown", async () => {
       const { onGone } = await openPopoverAndGetGoneHandler();
 
